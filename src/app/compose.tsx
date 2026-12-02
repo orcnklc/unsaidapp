@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
-import Animated, { Easing, FadeIn, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SPRING } from '../ui/motion';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,7 +77,7 @@ export default function Compose() {
     onDeactivate: e => {
       'worklet';
       if (e.translationY > 110) { y.set(withTiming(H, { duration: 220 })); scrim.set(withTiming(0, { duration: 220 })); runOnJS(close)(); }
-      else y.set(withSpring(0, { damping: 16, stiffness: 180 }));
+      else y.set(withTiming(0, { duration: 300, easing: SPRING }));
     },
   });
 

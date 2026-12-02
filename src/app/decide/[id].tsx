@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
-  Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming,
+  Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import { RemindSheet } from '../../ui/sheets/RemindSheet';
 import { SealSheet } from '../../ui/sheets/SealSheet';
 import { useSky } from '../../ui/sky/SkyContext';
 import { C } from '../../ui/theme';
+import { SPRING } from '../../ui/motion';
 
 type Act = 'd-keep' | 'd-seal' | 'd-share' | 'd-remind' | 'd-draft' | 'del';
 const DECIDE: { act: Act; icon: IconName; label: string; def?: boolean }[] = [
@@ -73,8 +74,9 @@ export default function Decide() {
   const dx = useSharedValue(0), dy = useSharedValue(0), fly = useSharedValue(1);
   const startBreath = useCallback(() => { if (!reduce) breathe.set(withRepeat(withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }), -1, true)); }, [reduce, breathe]);
   const birth = useCallback(() => {
-    coreO.set(withTiming(1, { duration: 380 }));
-    coreS.set(withSequence(withTiming(1.14, { duration: 380, easing: Easing.out(Easing.quad) }), withSpring(1, { damping: 9, stiffness: 140 })));
+    // v3 coreborn .85s: 0 → 45% grows to 1.14 and appears, 45% → 100% settles to 1, each on the soft spring curve
+    coreO.set(withTiming(1, { duration: 382, easing: SPRING }));
+    coreS.set(withSequence(withTiming(1.14, { duration: 382, easing: SPRING }), withTiming(1, { duration: 468, easing: SPRING })));
     shock.set(withTiming(1, { duration: 900, easing: Easing.bezier(0.2, 0.7, 0.3, 1) }));
     flash.set(withTiming(1, { duration: 600, easing: Easing.out(Easing.quad) }));
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -91,7 +93,7 @@ export default function Decide() {
         setTimeout(birth, Math.max(0, total - 160));
       });
     } else {
-      coreO.set(withTiming(1, { duration: 300 })); coreS.set(withSpring(1, { damping: 11, stiffness: 120 })); startBreath();
+      coreO.set(withTiming(1, { duration: 700, easing: SPRING })); coreS.set(withTiming(1, { duration: 700, easing: SPRING })); setTimeout(startBreath, 700);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box !== null]);
@@ -260,10 +262,10 @@ function Guide({ R, x, y, show, pub }: { R: number; x: number; y: number; show: 
 function Option({ o, i, x, y, c, show, near, blocked, label, onPress }: { o: (typeof DECIDE)[number]; i: number; x: number; y: number; c: { x: number; y: number }; show: boolean; near: boolean; blocked: boolean; label: string; onPress(): void }) {
   const reduce = useReducedMotion();
   const p = useSharedValue(show && reduce ? 1 : 0);
-  useEffect(() => { if (show) p.set(reduce ? 1 : withDelay((0.15 + i * 0.06) * 1000, withSpring(1, { damping: 12, stiffness: 120 }))); else p.set(0); }, [show, i, reduce, p]);
+  useEffect(() => { if (show) p.set(reduce ? 1 : withDelay((0.15 + i * 0.06) * 1000, withTiming(1, { duration: 700, easing: SPRING }))); else p.set(0); }, [show, i, reduce, p]);
   const st = useAnimatedStyle(() => {
     const k = p.get();
-    return { opacity: Math.min(1, k * 1.5) * (blocked ? 0.22 : 1), transform: [{ translateX: (1 - k) * (c.x - x) }, { translateY: (1 - k) * (c.y - y) }, { scale: 0.2 + 0.8 * k }] };
+    return { opacity: Math.min(1, Math.max(0, k)) * (blocked ? 0.22 : 1), transform: [{ translateX: (1 - k) * (c.x - x) }, { translateY: (1 - k) * (c.y - y) }, { scale: 0.2 + 0.8 * k }] };
   });
   const def = !!o.def, warn = o.act === 'del', lit = near || def;
   return (
@@ -285,13 +287,13 @@ function Launch({ x, y, H }: { x: number; y: number; H: number }) {
   const a = useSharedValue(0), b = useSharedValue(0);
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    a.set(withSpring(1, { damping: 10, stiffness: 160 }));
+    a.set(withSequence(withTiming(1.14, { duration: 315, easing: SPRING }), withTiming(1, { duration: 385, easing: SPRING })));
     b.set(withDelay(260, withTiming(1, { duration: 1050, easing: Easing.bezier(0.55, 0, 0.75, 0.2) })));
   }, [a, b]);
   const st = useAnimatedStyle(() => {
     const k = b.get(), squat = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8;
     return {
-      opacity: k < 0.2 ? Math.min(1, a.get()) : 1 - (k - 0.2) / 0.8,
+      opacity: k < 0.2 ? Math.min(1, a.get() / 1.14) : 1 - (k - 0.2) / 0.8,
       transform: [{ translateY: k < 0.2 ? 16 * (k / 0.2) : 16 - (k - 0.2) / 0.8 * (H * 1.1 + 16) }, { scaleX: a.get() * (k < 0.2 ? 1 + 0.05 * squat : 1.05 - 0.7 * (k - 0.2) / 0.8) }, { scaleY: a.get() * (k < 0.2 ? 1 - 0.08 * squat : 0.92 - 0.32 * (k - 0.2) / 0.8) }],
     };
   });

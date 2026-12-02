@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import type { IconName } from './iconPaths';
 import { IconBtn, T, tick } from './kit';
 import { C } from './theme';
+import { SPRING } from './motion';
 
 /** v3's bottom sheet: dimmed, slightly blurred backdrop; dark panel with a grabber. Tap outside to close. */
 export function Sheet({ children, onClose, label }: { children: ReactNode; onClose(): void; label: string }) {
@@ -18,7 +19,7 @@ export function Sheet({ children, onClose, label }: { children: ReactNode; onClo
         <BlurView intensity={12} tint="dark" style={StyleSheet.absoluteFill} />
         <Pressable accessibilityLabel="Kapat" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} />
       </Animated.View>
-      <Animated.View accessibilityLabel={label} entering={SlideInDown.springify().damping(18).stiffness(160)} exiting={SlideOutDown.duration(220)}
+      <Animated.View accessibilityLabel={label} entering={SlideInDown.duration(500).easing(SPRING)} exiting={SlideOutDown.duration(220)}
         style={{ maxHeight: '92%', backgroundColor: '#0C0C13', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: C.hair }}>
         <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', alignSelf: 'center', marginTop: 12, marginBottom: 12 }} />
         <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 + insets.bottom }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
@@ -72,7 +73,7 @@ export function Check({ on, onChange, children }: { on: boolean; onChange(v: boo
 /** iOS-style switch with v3's colours (white when on). `small` is the 0.72 one on the decision screen. */
 export function Switch({ on, small }: { on: boolean; small?: boolean }) {
   const x = useSharedValue(on ? 20 : 0);
-  useEffect(() => { x.set(withSpring(on ? 20 : 0, { damping: 15, stiffness: 220 })); }, [on, x]);
+  useEffect(() => { x.set(withTiming(on ? 20 : 0, { duration: 300, easing: SPRING })); }, [on, x]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   const s = small ? 0.72 : 1;
   return (
@@ -98,19 +99,19 @@ export function HoldButton({ label, icon, onDone, danger }: { label: string; ico
   const down = () => {
     if (fired) return;
     void Haptics.selectionAsync().catch(() => {});
-    press.set(withTiming(0.97, { duration: 150 }));
+    press.set(withTiming(0.97, { duration: 300, easing: SPRING }));
     fill.set(withTiming(1, { duration: 1050, easing: Easing.linear }));
     ticks.current = setInterval(() => { void Haptics.selectionAsync().catch(() => {}); }, 200);
     timer.current = setTimeout(() => {
       stop(); setFired(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      press.set(withSequence(withTiming(1.04, { duration: 160 }), withSpring(1)));
+      press.set(withSequence(withTiming(1.04, { duration: 200, easing: SPRING }), withTiming(1, { duration: 300, easing: SPRING })));
       onDone();
     }, 1050);
   };
   const up = () => {
     if (!timer.current) return;
-    stop(); press.set(withSpring(1)); fill.set(withTiming(0, { duration: 250 }));
+    stop(); press.set(withTiming(1, { duration: 300, easing: SPRING })); fill.set(withTiming(0, { duration: 250, easing: Easing.out(Easing.ease) }));
     if (!reduce) nudge.set(withSequence(withTiming(-6, { duration: 70 }), withTiming(6, { duration: 70 }), withTiming(-3, { duration: 70 }), withTiming(0, { duration: 70 })));
   };
   const box = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }, { translateX: nudge.get() }] }));

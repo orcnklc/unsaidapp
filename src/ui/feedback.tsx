@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, ZoomIn, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { SPRING } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -41,13 +42,23 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 function Hud({ icon, text }: { icon: IconName; text: string }) {
   const reduce = useReducedMotion();
   const dash = useSharedValue(reduce ? 0 : 70);
-  useEffect(() => { if (!reduce) dash.set(withDelay(180, withTiming(0, { duration: 550, easing: Easing.out(Easing.ease) }))); }, [reduce, dash]);
+  const a = useSharedValue(reduce ? 1 : 0), out = useSharedValue(0), ic = useSharedValue(reduce ? 1 : 0.4);
+  useEffect(() => {
+    if (reduce) return;
+    // v3 hud 1.6s: 0–12% grows in from .75, holds until 78%, then fades and lifts slightly
+    a.set(withTiming(1, { duration: 192, easing: SPRING }));
+    out.set(withDelay(1248, withTiming(1, { duration: 352, easing: SPRING })));
+    ic.set(withTiming(1, { duration: 600, easing: SPRING }));
+    dash.set(withDelay(180, withTiming(0, { duration: 550, easing: Easing.out(Easing.ease) })));
+  }, [reduce, dash, a, out, ic]);
   const props = useAnimatedProps(() => ({ strokeDashoffset: dash.get() }));
+  const box = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get()) * (1 - out.get()), transform: [{ translateY: -out.get() * 8 }, { scale: (0.75 + 0.25 * a.get()) * (1 - 0.03 * out.get()) }] }));
+  const icon2 = useAnimatedStyle(() => ({ transform: [{ scale: ic.get() }] }));
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', top: '44%' }]}>
-      <Animated.View accessibilityRole="alert" accessibilityLabel={text} entering={reduce ? FadeIn : ZoomIn.springify().damping(14)} exiting={FadeOut.duration(250)}
-        style={{ marginTop: -70, minWidth: 140, alignItems: 'center', gap: 12, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 16, borderRadius: 20, backgroundColor: 'rgba(16,16,24,0.9)', borderWidth: 1, borderColor: C.hair }}>
-        <Animated.View entering={reduce ? undefined : ZoomIn.delay(60).springify()} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View accessibilityRole="alert" accessibilityLabel={text}
+        style={[box, { marginTop: -70, minWidth: 140, alignItems: 'center', gap: 12, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 16, borderRadius: 20, backgroundColor: 'rgba(16,16,24,0.9)', borderWidth: 1, borderColor: C.hair }]}>
+        <Animated.View style={[{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }, icon2]}>
           <Svg width={28} height={28} viewBox="0 0 24 24">
             <AnimatedPath d={PATHS[icon]} fill="none" stroke={C.onWhite} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[70, 70]} animatedProps={props} />
           </Svg>

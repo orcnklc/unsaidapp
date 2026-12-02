@@ -5,7 +5,7 @@ import { ui, useUI } from '../../state/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, {
-  Easing, runOnJS, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
+  Easing, runOnJS, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Svg, { Polyline } from 'react-native-svg';
@@ -19,7 +19,8 @@ import { useSky } from '../sky/SkyContext';
 import { C } from '../theme';
 import { TOP, ZMAX, ZMIN, defaultCam, fitCam, galaxyScale, type Cam } from './camera';
 
-const EASE = Easing.bezier(0.4, 0, 0.2, 1);
+import { CAM as EASE, EASE as SOFT, SPRING } from '../motion';
+import { useFX } from '../fx';
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 /** the constellation draws itself once per app run */
 let constelDone = false;
@@ -147,7 +148,7 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
   const back = useSharedValue(1);
   useEffect(() => {
     if (!landing) return;
-    if (!reduce) { back.set(0); back.set(withTiming(1, { duration: 600, easing: EASE })); }
+    if (!reduce) { back.set(0); back.set(withTiming(1, { duration: 600, easing: SOFT })); }
     const t = setTimeout(() => ui.set({ settleId: null }), 1700);
     return () => clearTimeout(t);
   }, [landing, reduce, back]);
@@ -197,12 +198,17 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
 }
 
 /** two light rings spread from where the new star lands */
-function LandRing({ x, y, size }: { x: number; y: number; size: number }) {
+function LandRing({ x, y, size: s0 }: { x: number; y: number; size: number }) {
+  const size = Math.max(40, s0);
+  const fx = useFX();
   const a = useSharedValue(0), b = useSharedValue(0);
   useEffect(() => {
+    // v3: 420 ms after landing, two rings and a small sparkle
     const e = { duration: 1600, easing: Easing.bezier(0.2, 0.7, 0.3, 1) };
-    a.set(withDelay(500, withTiming(1, e))); b.set(withDelay(750, withTiming(1, e)));
-  }, [a, b]);
+    a.set(withDelay(420, withTiming(1, e))); b.set(withDelay(670, withTiming(1, e)));
+    const t = setTimeout(() => fx.burst('sparkle', x, y, { n: 18 }), 420);
+    return () => clearTimeout(t);
+  }, [a, b, fx, x, y]);
   const ra = useAnimatedStyle(() => ({ opacity: a.get() > 0 ? 1 - a.get() : 0, transform: [{ scale: 0.6 + a.get() * 2.2 }] }));
   const rb = useAnimatedStyle(() => ({ opacity: b.get() > 0 ? 1 - b.get() : 0, transform: [{ scale: 0.6 + b.get() * 2.2 }] }));
   const st = { position: 'absolute' as const, left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size };
@@ -217,7 +223,7 @@ function LandRing({ x, y, size }: { x: number; y: number; size: number }) {
 /* ---------- one star ---------- */
 function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; settle: boolean; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
   const land = useSharedValue(1);
-  useEffect(() => { if (settle) { land.set(0); land.set(withSpring(1, { damping: 11, stiffness: 110 })); } }, [settle, land]);
+  useEffect(() => { if (settle) { land.set(0); land.set(withTiming(1, { duration: 900, easing: SPRING })); } }, [settle, land]);
   const reduce = useReducedMotion();
   const size = pearlSize(u), h = hash(u.id);
   const sealed = isSealed(u), ready = sealReady(u, now);

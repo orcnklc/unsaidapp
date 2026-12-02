@@ -35,7 +35,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 {/* the writing sheet: your universe stays behind it */}
                 <Stack.Screen name="compose" options={{ presentation: 'containedTransparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
-                <Stack.Screen name="decide/[id]" options={{ animation: 'fade' }} />
+                <Stack.Screen name="decide/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="unsaid/[id]" />
                 <Stack.Screen name="search" />
               </Stack>
