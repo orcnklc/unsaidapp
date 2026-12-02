@@ -11,6 +11,8 @@ import { applyLatestUpdate } from '../state/autoUpdate';
 import { Sky } from '../ui/sky/Sky';
 import { SkyProvider } from '../ui/sky/SkyContext';
 import { C } from '../ui/theme';
+import { FeedbackProvider } from '../ui/feedback';
+import { FXProvider } from '../ui/fx';
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent' } };
 
@@ -26,16 +28,20 @@ export default function RootLayout() {
             {/* one sky behind every screen; screens are see-through */}
             <Sky />
             <ThemeProvider value={theme}>
+            <FeedbackProvider>
+            <FXProvider>
             {fonts ? (
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
                 <Stack.Screen name="(tabs)" />
                 {/* the writing sheet: your universe stays behind it */}
-                <Stack.Screen name="compose" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 24, contentStyle: { backgroundColor: C.sheet } }} />
+                <Stack.Screen name="compose" options={{ presentation: 'containedTransparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
                 <Stack.Screen name="decide/[id]" options={{ animation: 'fade' }} />
                 <Stack.Screen name="unsaid/[id]" />
                 <Stack.Screen name="search" />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
+            </FXProvider>
+            </FeedbackProvider>
             </ThemeProvider>
           </StoreProvider>
         </SkyProvider>

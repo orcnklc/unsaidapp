@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useIsFocused } from 'expo-router';
+import { ui, useUI } from '../../state/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, {
-  Easing, runOnJS, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue,
+  Easing, runOnJS, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Svg, { Polyline } from 'react-native-svg';
@@ -61,6 +62,7 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
     sky.galaxy.set({ kind: 'me', x: cx, y: cy, z: cz * g, a: 1 });
   });
   useFocusEffect(useCallback(() => {
+    sky.galaxy.set({ kind: 'me', x: x.get(), y: y.get(), z: z.get() * gs.get(), a: 1 });
     const back = returnTo.current;
     if (back) {
       returnTo.current = null;
@@ -68,8 +70,12 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
       x.set(withTiming(back.x, t)); y.set(withTiming(back.y, t)); z.set(withTiming(back.z, t));
       diving.set(null);
     }
-    return () => sky.galaxy.set(null);
-  }, [reduce, x, y, z, diving, sky]));
+  }, [reduce, x, y, z, diving, sky, gs]));
+  // a decision moved the camera (back home, centred on the new star): jump there
+  useEffect(() => {
+    if (!camera) return;
+    if (Math.abs(camera.x - x.get()) > 0.5 || Math.abs(camera.y - y.get()) > 0.5 || Math.abs(camera.z - z.get()) > 0.001) { x.set(camera.x); y.set(camera.y); z.set(camera.z); }
+  }, [camera, x, y, z]);
 
   const save = useCallback(() => onCam({ x: x.get(), y: y.get(), z: z.get() }), [onCam, x, y, z]);
   const animateTo = useCallback((c: Cam) => {
@@ -134,13 +140,26 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
 
   const sorted = useMemo(() => [...list].sort((a, b) => a.createdAt - b.createdAt), [list]);
 
+  /* ---------- landing: after a decision you come back zooming out, the new star drops into place ---------- */
+  const focused = useIsFocused();
+  const { settleId } = useUI();
+  const landing = focused && settleId ? list.find(u => u.id === settleId) ?? null : null;
+  const back = useSharedValue(1);
+  useEffect(() => {
+    if (!landing) return;
+    if (!reduce) { back.set(0); back.set(withTiming(1, { duration: 600, easing: EASE })); }
+    const t = setTimeout(() => ui.set({ settleId: null }), 1700);
+    return () => clearTimeout(t);
+  }, [landing, reduce, back]);
+  const zoomback = useAnimatedStyle(() => ({ opacity: back.get(), transform: [{ scale: 1.15 - 0.15 * back.get() }] }));
+
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <Animated.View style={[StyleSheet.absoluteFill, zoomback]}>
       <GestureDetector gesture={gesture}>
         <View style={StyleSheet.absoluteFill} accessibilityLabel="Kişisel Alan. Sürükleyerek gezin, iki parmakla yakınlaştır, bir Unsaid’i taşımak için basılı tut.">
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             <Constellation list={sorted} z={z} />
-            {list.map(u => <Obj key={u.id} u={u} now={now} z={z} diving={diving} onOpen={open} onMove={onMove} />)}
+            {list.map(u => <Obj key={u.id} u={u} now={now} z={z} diving={diving} settle={landing?.id === u.id && !reduce} onOpen={open} onMove={onMove} />)}
           </Animated.View>
         </View>
       </GestureDetector>
@@ -172,12 +191,33 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
           </Pressable>
         ))}
       </View>
-    </View>
+      {landing && !reduce && <LandRing key={landing.id} x={x.get() + landing.pos.x * z.get()} y={y.get() + landing.pos.y * z.get()} size={pearlSize(landing) * z.get()} />}
+    </Animated.View>
+  );
+}
+
+/** two light rings spread from where the new star lands */
+function LandRing({ x, y, size }: { x: number; y: number; size: number }) {
+  const a = useSharedValue(0), b = useSharedValue(0);
+  useEffect(() => {
+    const e = { duration: 1600, easing: Easing.bezier(0.2, 0.7, 0.3, 1) };
+    a.set(withDelay(500, withTiming(1, e))); b.set(withDelay(750, withTiming(1, e)));
+  }, [a, b]);
+  const ra = useAnimatedStyle(() => ({ opacity: a.get() > 0 ? 1 - a.get() : 0, transform: [{ scale: 0.6 + a.get() * 2.2 }] }));
+  const rb = useAnimatedStyle(() => ({ opacity: b.get() > 0 ? 1 - b.get() : 0, transform: [{ scale: 0.6 + b.get() * 2.2 }] }));
+  const st = { position: 'absolute' as const, left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size };
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[st, { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)' }, ra]} />
+      <Animated.View pointerEvents="none" style={[st, { borderWidth: 1, borderColor: 'rgba(200,190,255,0.5)' }, rb]} />
+    </>
   );
 }
 
 /* ---------- one star ---------- */
-function Obj({ u, now, z, diving, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
+function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; settle: boolean; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
+  const land = useSharedValue(1);
+  useEffect(() => { if (settle) { land.set(0); land.set(withSpring(1, { damping: 11, stiffness: 110 })); } }, [settle, land]);
   const reduce = useReducedMotion();
   const size = pearlSize(u), h = hash(u.id);
   const sealed = isSealed(u), ready = sealReady(u, now);
@@ -214,7 +254,7 @@ function Obj({ u, now, z, diving, onOpen, onMove }: { u: Unsaid; now: number; z:
       zIndex: lifted.get() > 0 ? 5 : 0,
     };
   });
-  const float = useAnimatedStyle(() => ({ transform: [{ translateY: -3 + bob.get() * 6 }, { scale: 1 + lifted.get() * 0.18 }] }));
+  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, land.get() * 1.5), transform: [{ translateY: -3 + bob.get() * 6 - 120 * (1 - land.get()) }, { scale: (1 + lifted.get() * 0.18) * (0.4 + 0.6 * land.get()) }] }));
   const label = useAnimatedStyle(() => {
     const zz = z.get(), show = zz > 1.35 || lifted.get() > 0;
     return { opacity: withTiming(show ? 1 : 0, { duration: 400 }), transform: [{ scale: 1 / zz }] };

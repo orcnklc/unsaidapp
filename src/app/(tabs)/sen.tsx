@@ -4,8 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { Muted, Title } from '../../ui/kit';
 import { C, R } from '../../ui/theme';
+import { useNoGalaxy } from '../../ui/sky/SkyContext';
 
 export default function Sen() {
+  useNoGalaxy();
   const { items } = useStore();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', padding: 20, gap: 14 }} edges={['top']}>

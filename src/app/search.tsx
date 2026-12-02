@@ -10,6 +10,7 @@ import { EntryList } from '../ui/EntryList';
 import { Icon } from '../ui/Icon';
 import { IconBtn, T, tick } from '../ui/kit';
 import { C, F } from '../ui/theme';
+import { useNoGalaxy } from '../ui/sky/SkyContext';
 
 const FILTERS = [['all', 'Tümü'], ['draft', 'Taslak'], ['kept', 'Gizli'], ['sealed', 'Mühürlü'], ['shared', 'Gönderilen'], ['reminder', 'Hatırlatmalı']] as const;
 type Filter = (typeof FILTERS)[number][0];
@@ -24,6 +25,7 @@ function matches(u: Unsaid, q: string) {
 
 /** Search your Unsaids: text, notes, every version; sealed ones only by their date. */
 export default function Search() {
+  useNoGalaxy();
   const { items, now: clock } = useStore();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');

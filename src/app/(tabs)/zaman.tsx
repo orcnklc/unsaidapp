@@ -5,10 +5,12 @@ import { useStore } from '../../state/store';
 import { isSealed, sealReady } from '../../domain/rules.ts';
 import { Muted, Title } from '../../ui/kit';
 import { C, R } from '../../ui/theme';
+import { useNoGalaxy } from '../../ui/sky/SkyContext';
 
 const left = (ms: number) => { const d = Math.floor(ms / 86_400_000); const h = Math.floor(ms / 3_600_000) % 24; return d ? `${d} gün` : `${h} sa`; };
 
 export default function Zaman() {
+  useNoGalaxy();
   const { items, now: clock } = useStore();
   const now = clock();
   const ready = items.filter(u => sealReady(u, now));

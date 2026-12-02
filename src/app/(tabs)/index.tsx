@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,6 +11,8 @@ import { EntryList } from '../../ui/EntryList';
 import { Icon } from '../../ui/Icon';
 import { IconBtn, Seg, T, Void, tick } from '../../ui/kit';
 import { C } from '../../ui/theme';
+import { useSky } from '../../ui/sky/SkyContext';
+import { useUI } from '../../state/ui';
 
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Yerel saat'; } catch { return 'Yerel saat'; } })();
 
@@ -21,7 +23,11 @@ export default function Evren() {
   const [headH, setHeadH] = useState(insets.top + 98);
   const now = clock();
   const view = app.view;
-  const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now);
+  const { quietUntil } = useUI();
+  const { galaxy } = useSky();
+  // the list and the empty state have no galaxy behind them
+  useEffect(() => { if (view === 'list' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
+  const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now) && quietUntil <= now;
   const open = (id: string) => router.push(`/unsaid/${id}`);
   const seed = () => { const r = seedDemo(app, now, TZ); updateMany(r.list); setApp(() => r.app); };
 

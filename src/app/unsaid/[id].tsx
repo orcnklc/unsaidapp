@@ -5,10 +5,12 @@ import { useStore } from '../../state/store';
 import { canSeeContent, isSealed, crack, sealReady, textOf } from '../../domain/rules.ts';
 import { Btn, Muted, Star } from '../../ui/kit';
 import { C } from '../../ui/theme';
+import { useNoGalaxy } from '../../ui/sky/SkyContext';
 
 const fmt = (t: number) => new Date(t).toLocaleString('tr-TR', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
 
 export default function UnsaidScreen() {
+  useNoGalaxy();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { get, update, now: clock } = useStore();
   const u = get(id);

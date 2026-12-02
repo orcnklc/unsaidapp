@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { Galaxy } from './engine';
 
@@ -21,4 +22,10 @@ export function useSky(): SkyCtl {
   const c = useContext(Ctx);
   if (!c) throw new Error('useSky outside SkyProvider');
   return c;
+}
+
+/** screens without your galaxy behind them (decide, detail, Zaman, Sen, …) turn it off when they come into view */
+export function useNoGalaxy() {
+  const { galaxy } = useSky();
+  useFocusEffect(useCallback(() => { galaxy.set(null); }, [galaxy]));
 }

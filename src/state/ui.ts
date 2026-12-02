@@ -1,0 +1,21 @@
+// Short-lived screen state that v3 kept in its UI object (not saved): which star just landed,
+// whether the "Gökyüzüne de bırak" switch is on, when the daily prompt may show again.
+import { useSyncExternalStore } from 'react';
+
+export type UIState = {
+  /** the star that just landed in your universe (drop + ring) */
+  settleId: string | null;
+  /** the daily prompt stays quiet for a while after a decision */
+  quietUntil: number;
+  /** the switch on the decision screen */
+  dec: { id: string; pub: boolean } | null;
+};
+let state: UIState = { settleId: null, quietUntil: 0, dec: null };
+const subs = new Set<() => void>();
+
+export const ui = {
+  get: () => state,
+  set(p: Partial<UIState>) { state = { ...state, ...p }; subs.forEach(f => f()); },
+  subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; },
+};
+export function useUI(): UIState { return useSyncExternalStore(ui.subscribe, ui.get, ui.get); }

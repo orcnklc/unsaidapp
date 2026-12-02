@@ -36,15 +36,17 @@ export function Pearl({ hue, size, sealed, ready, draft, still }: { hue: number;
               <Stop offset={String(0.113 / 0.9)} stopColor={h.a} stopOpacity={0.1 * glowOp} />
               <Stop offset={String(0.26 / 0.9)} stopColor={h.a} stopOpacity={0} />
             </RadialGradient>
+            {/* v3 lights the core with two soft shadows; blurred from such a small dot they stay faint:
+                coloured ≈ 7% at the centre fading over half the pearl, white ≈ 33% fading over a quarter */}
             <RadialGradient id={`c${id}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={h.a} stopOpacity={0.7 * coreOp} />
-              <Stop offset={String((core + s * 0.08) / (s * 0.9))} stopColor={h.a} stopOpacity={0.45 * coreOp} />
-              <Stop offset={String((core + s * 0.33) / (s * 0.9))} stopColor={h.a} stopOpacity={0} />
+              <Stop offset="0" stopColor={h.a} stopOpacity={0.07 * coreOp} />
+              <Stop offset={String(0.3 / 0.9)} stopColor={h.a} stopOpacity={0.03 * coreOp} />
+              <Stop offset={String(0.6 / 0.9)} stopColor={h.a} stopOpacity={0} />
             </RadialGradient>
             <RadialGradient id={`w${id}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#fff" stopOpacity={0.75 * coreOp} />
-              <Stop offset={String((core + s * 0.04) / (s * 0.9))} stopColor="#fff" stopOpacity={0.55 * coreOp} />
-              <Stop offset={String((core + s * 0.13) / (s * 0.9))} stopColor="#fff" stopOpacity={0} />
+              <Stop offset="0" stopColor="#fff" stopOpacity={0.33 * coreOp} />
+              <Stop offset={String((core + s * 0.07) / (s * 0.9))} stopColor="#fff" stopOpacity={0.1 * coreOp} />
+              <Stop offset={String((core + s * 0.2) / (s * 0.9))} stopColor="#fff" stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Circle cx={(s + C) / 2} cy={(s + C) / 2} r={(s + C) / 2} fill={`url(#g${id})`} />
