@@ -1,0 +1,24 @@
+# Builds the App Store version in Expo's cloud and uploads it to TestFlight.
+# Triggered by pushing to the `testflight` branch, so no computer is needed.
+# Source: https://docs.expo.dev/eas/workflows/pre-packaged-jobs/ (build + submit jobs)
+name: Build and send to TestFlight
+
+on:
+  push:
+    branches: ['testflight']
+
+jobs:
+  build_ios_production:
+    name: Build iOS (App Store)
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_testflight:
+    name: Send to TestFlight
+    type: submit
+    needs: [build_ios_production]
+    params:
+      build_id: ${{ needs.build_ios_production.outputs.build_id }}
+      profile: production

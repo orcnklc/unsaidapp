@@ -1,6 +1,7 @@
 # Every push to main publishes an update:
 # - to the `main` branch, which the development build can open (shake → Extensions → main)
 # - to the `preview` channel, which the preview build downloads by itself on launch
+# - to the `production` channel, which the TestFlight build downloads by itself on launch
 # Source: https://docs.expo.dev/eas/workflows/syntax/ (update job)
 name: Publish preview update
 
@@ -20,3 +21,9 @@ jobs:
     type: update
     params:
       channel: preview
+
+  publish_production_update:
+    name: Update for the TestFlight build
+    type: update
+    params:
+      channel: production
