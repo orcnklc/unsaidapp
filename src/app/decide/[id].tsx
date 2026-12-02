@@ -206,7 +206,7 @@ export default function Decide() {
       </View>
 
       <Fade show={!wait} style={{ position: 'absolute', left: 0, right: 0, bottom: 22 + insets.bottom, alignItems: 'center', gap: 4 }}>
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: pub, disabled: !canPub }} disabled={!canPub}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: pub, disabled: !canPub }} aria-checked={pub} disabled={!canPub}
           onPress={() => { void Haptics.selectionAsync().catch(() => {}); ui.set({ dec: { id, pub: !pub } }); }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 999, borderWidth: 1,
             backgroundColor: pub ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)', borderColor: pub ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.1)', opacity: canPub ? 1 : 0.45 }}>

@@ -32,7 +32,7 @@ type SheetName = null | 'menu' | 'seal' | 'remind' | 'del' | { reflDel: string }
 /** One Unsaid: what you wrote, its versions and notes on a timeline, and what you can do with it. */
 export default function Detail() {
   useNoGalaxy();
-  const { id, via } = useLocalSearchParams<{ id: string; via?: string }>();
+  const { id, via, seal: sealParam } = useLocalSearchParams<{ id: string; via?: string; seal?: '1d' | '7d' | '30d' }>();
   const { get, update, updateMany, remove, app, setApp, now: clock } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
@@ -42,7 +42,7 @@ export default function Detail() {
   const u = get(id);
   const now = clock();
   const [ver, setVer] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<SheetName>(null);
+  const [sheet, setSheet] = useState<SheetName>(sealParam ? 'seal' : null);
   const [anim, setAnim] = useState<null | 'reveal' | 'closing'>(null);
   const gone = useRef(false);
   const [cracking, setCracking] = useState(false);
@@ -192,7 +192,7 @@ export default function Detail() {
           </Sheet>
         )}
         {sheet === 'seal' && (
-          <SealSheet u={u} now={now} onClose={() => setSheet(null)}
+          <SealSheet u={u} now={now} preset={sealParam} onClose={() => setSheet(null)}
             onSealed={e => { update(e); setSheet(null); setAnim('closing'); hud('lock', 'Mühürlendi'); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }} />
         )}
         {sheet === 'remind' && (

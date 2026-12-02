@@ -5,6 +5,7 @@ import { DAY, cancelReminder, remind } from '../../domain/rules.ts';
 import { fmtLong } from '../../domain/format.ts';
 import { Btn, T } from '../kit';
 import { C } from '../theme';
+import { askNotifyPermission } from '../../state/notify';
 import { Picks, Sheet, SheetHead } from '../Sheet';
 import { DateStep } from './DateStep';
 import { TZ } from './SealSheet';
@@ -42,7 +43,7 @@ export function RemindSheet({ u, now, onClose, onSet }: { u: Unsaid; now: number
           </View>
         </View>
         <View style={{ gap: 10 }}>
-          <Btn title="Kur" icon="bell" onPress={() => { if (ts <= now) { setErr('Geçmiş bir zaman seçilemez.'); return; } onSet(remind(u, ts, now)); }} />
+          <Btn title="Kur" icon="bell" onPress={() => { if (ts <= now) { setErr('Geçmiş bir zaman seçilemez.'); return; } void askNotifyPermission(); onSet(remind(u, ts, now)); }} />
           {u.reminder?.state === 'scheduled' && <Btn title="Kaldır" kind="secondary" onPress={() => onSet(cancelReminder(u, now), true)} />}
         </View>
       </View>

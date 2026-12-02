@@ -13,6 +13,7 @@ import { SkyProvider } from '../ui/sky/SkyContext';
 import { C } from '../ui/theme';
 import { FeedbackProvider } from '../ui/feedback';
 import { FXProvider } from '../ui/fx';
+import { BannerHost } from '../ui/Banner';
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent' } };
 
@@ -42,6 +43,7 @@ export default function RootLayout() {
                 <Stack.Screen name="search" />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
+            {fonts && <BannerHost />}
             </FXProvider>
             </FeedbackProvider>
             </ThemeProvider>

@@ -47,7 +47,7 @@ export function Picks<K extends string>({ value, options, onChange, label }: { v
       {options.map(([k, l]) => {
         const on = k === value;
         return (
-          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { tick(); onChange(k); }}
+          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { tick(); onChange(k); }}
             style={({ pressed }) => ({ minHeight: 50, borderRadius: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: on ? C.fill2 : C.fill1, borderWidth: on ? 1 : 0, borderColor: 'rgba(255,255,255,0.3)', transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5 : 1.5, borderColor: on ? '#fff' : 'rgba(255,255,255,0.35)' }} />
             <T style={{ fontSize: 15, fontWeight: '500', color: on ? '#fff' : C.ink }}>{l}</T>
@@ -60,7 +60,7 @@ export function Picks<K extends string>({ value, options, onChange, label }: { v
 
 export function Check({ on, onChange, children }: { on: boolean; onChange(v: boolean): void; children: ReactNode }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { tick(); onChange(!on); }}
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { tick(); onChange(!on); }}
       style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.fill1 }}>
       <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: on ? 0 : 1.5, borderColor: 'rgba(255,255,255,0.4)', backgroundColor: on ? '#fff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
         {on && <Icon name="check" size={16} color={C.onWhite} stroke={2.4} />}

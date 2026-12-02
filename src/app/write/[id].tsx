@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useStore } from '../../state/store';
 import type { Unsaid } from '../../domain/types.ts';
-import { addVersion, curVersion, sig, textOfBlocks, uid } from '../../domain/rules.ts';
+import { addVersion, curVersion, keep, sig, textOfBlocks, uid } from '../../domain/rules.ts';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { Icon } from '../../ui/Icon';
@@ -27,14 +27,16 @@ const FS = 28, LH = 35;
  */
 export default function Write() {
   useNoGalaxy();
-  const { id, mode } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' }>();
-  const { get, update, remove, now } = useStore();
+  const { id, mode } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' | 'future' }>();
+  const { get, update, remove, createDraft, now } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const reduce = useReducedMotion();
-  const u0 = get(id);
+  const future = mode === 'future';
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const u0 = get(createdId ?? id);
   const edit = mode === 'edit';
   const startText = u0 ? textOfBlocks(edit ? curVersion(u0).blocks : u0.draft ?? []) : '';
   const [text, setText] = useState(startText);
@@ -53,20 +55,25 @@ export default function Write() {
   /* drafts save themselves as you write; a new version only on Bitti */
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persist = (t = text) => {
-    if (edit || !uRef.current || !t.trim()) return;
+    if (edit || !t.trim()) return;
+    if (!uRef.current) {
+      // "Kendine yaz": the draft exists from the first word on, marked for the future
+      const d = createDraft([{ id: uid(), type: 'text', text: t }], { future: true, hue: 5 });
+      uRef.current = d; setCreatedId(d.id); setSaved(true); return;
+    }
     const next = { ...uRef.current, draft: [{ id: uid(), type: 'text' as const, text: t }], updatedAt: now() };
     uRef.current = next; update(next); setSaved(true);
   };
   const onChange = (t: string) => { setText(t); setSaved(false); if (timer.current) clearTimeout(timer.current); if (!edit) timer.current = setTimeout(() => persist(t), 500); };
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  if (!u0) return null;
-  const hue = HUES[u0.hue % HUES.length];
+  if (!u0 && !future) return null;
+  const hue = HUES[(u0?.hue ?? 5) % HUES.length];
 
   const back = () => {
     if (timer.current) clearTimeout(timer.current);
     if (edit) { if (changed) { Keyboard.dismiss(); setUnsaved(true); return; } router.back(); return; }
-    if (empty) { remove(u0.id); router.dismissTo('/'); return; }
+    if (empty) { if (uRef.current) remove(uRef.current.id); if (future) router.back(); else router.dismissTo('/'); return; }
     persist(); router.back(); toast('Taslak kaydedildi.');
   };
   const done = () => {
@@ -81,7 +88,10 @@ export default function Write() {
     persist();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     Keyboard.dismiss();
-    const go = () => router.replace({ pathname: '/decide/[id]', params: { id: u0.id, born: '1' } });
+    const target = uRef.current; if (!target) return;
+    // v3: a letter to your future self is kept and goes straight to sealing (30 days preselected)
+    if (future) { update(keep(target, now())); router.replace({ pathname: '/unsaid/[id]', params: { id: target.id, seal: '30d' } }); return; }
+    const go = () => router.replace({ pathname: '/decide/[id]', params: { id: target.id, born: '1' } });
     if (reduce || !mirror.current) { go(); return; }
     mirror.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
   };
@@ -92,21 +102,27 @@ export default function Write() {
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
         <IconBtn name="back" label="Geri" onPress={back} />
         <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-          <Chip tone="dashed" label={edit ? `Yeni sürüm · ${curVersion(u0).seq + 1}` : 'Taslak · yalnızca sen'} />
+          <Chip tone="dashed" label={edit && u0 ? `Yeni sürüm · ${curVersion(u0).seq + 1}` : future ? 'Gelecekteki sana' : 'Taslak · yalnızca sen'} />
           <View style={{ height: 16 }} accessibilityLiveRegion="polite">{saved && <Animated.Text entering={FadeIn.duration(300)} style={{ fontSize: 12, color: C.ink3, fontFamily: F.regular }}>Kaydedildi</Animated.Text>}</View>
         </View>
         <View style={{ width: 40 }} />
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
-          {!!u0.prompt && (
+          {future && (
+            <View style={{ borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, marginTop: 6, marginBottom: 10, backgroundColor: 'rgba(190,175,255,0.07)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="clock" size={16} color="#D6CCFF" />
+              <Animated.Text style={{ fontFamily: F.semibold, fontSize: 18, color: C.ink }}>Gelecekteki sana</Animated.Text>
+            </View>
+          )}
+          {!!u0?.prompt && (
             <View style={{ borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, marginTop: 6, marginBottom: 10, backgroundColor: 'rgba(255,215,160,0.06)' }}>
-              <Animated.Text style={{ fontFamily: F.semibold, fontSize: 18, color: C.ink, marginTop: 3 }}>{u0.prompt}</Animated.Text>
+              <Animated.Text style={{ fontFamily: F.semibold, fontSize: 18, color: C.ink, marginTop: 3 }}>{u0?.prompt}</Animated.Text>
             </View>
           )}
           <View>
             <TextInput autoFocus multiline value={text} onChangeText={onChange} accessibilityLabel="Yazı"
-              placeholder={u0.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'} placeholderTextColor={C.ink3}
+              placeholder={future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'} placeholderTextColor={C.ink3}
               style={{ minHeight: 48, color: C.ink, fontSize: FS, lineHeight: LH, fontFamily: F.light, paddingHorizontal: 0, paddingVertical: 6, textAlignVertical: 'top', outlineWidth: 0 } as object} />
             <WordMirror ref={mirror} text={text} fontSize={FS} lineHeight={LH} top={6} />
           </View>

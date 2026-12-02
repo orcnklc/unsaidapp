@@ -45,7 +45,7 @@ export function Seg<K extends string>({ value, options, onChange, label }: { val
       {options.map(o => {
         const on = o.k === value;
         return (
-          <Pressable key={o.k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { if (!on) { tick(); onChange(o.k); } }}
+          <Pressable key={o.k} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { if (!on) { tick(); onChange(o.k); } }}
             style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.fill3 : 'transparent' }}>
             {o.icon && <Icon name={o.icon} size={16} color={on ? '#fff' : C.ink2} />}
             <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{o.label}</T>

@@ -7,6 +7,7 @@ import { Icon } from '../Icon';
 import { Pearl } from '../Pearl';
 import { T } from '../kit';
 import { C } from '../theme';
+import { askNotifyPermission } from '../../state/notify';
 import { Check, HoldButton, Picks, Sheet, SheetHead } from '../Sheet';
 import { DateStep } from './DateStep';
 
@@ -31,7 +32,7 @@ export function SealSheet({ u, now, preset = '7d', onClose, onSealed }: { u: Uns
   const ts = opt === 'custom' ? custom : sealOptions(now, from)[opt];
   const grants = activeGrants(u, now).length;
   const confirm = () => {
-    try { onSealed(seal(u, ts, now, { remind, tz: TZ })); }
+    try { const next = seal(u, ts, now, { remind, tz: TZ }); void askNotifyPermission(); onSealed(next); }
     catch (e) {
       if (!(e instanceof RuleError)) throw e;
       setErr(ext && ts <= (u.sealedUntil ?? 0) ? `Mühürlüyken açılış yalnızca ileri alınabilir. ${fmtDT(u.sealedUntil ?? 0)} sonrasını seç.` : 'Geçmiş bir tarih seçilemez. İleri bir zaman seç.');
