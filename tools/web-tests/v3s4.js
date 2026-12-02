@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+  const v = await ctx.newPage(); const W = ms => v.waitForTimeout(ms);
+  await v.goto('file:///home/user/unsaid-demo/v3.html'); await W(1200);
+  await v.evaluate(async () => { S.onboarded = true; await ACT.seed(); }); await W(1500);
+  const find = t => v.evaluate(t => S.entries.find(e => (e.versions.at(-1)?.blocks || e.draft || []).some(b => (b.text || '').startsWith(t))).id, t);
+  const go = async (id, extra) => { await v.evaluate(([id, extra]) => { UI.sheet = null; UI.stack = [{ v: 'home' }, { v: 'detail', id, ...(extra || {}) }]; render(); }, [id, extra]); await W(900); };
+  const bus = await find('Bugün otobüste'); await go(bus); await v.screenshot({ path: 'v4_detail.png' });
+  await go(bus, { ver: 1 }); await v.screenshot({ path: 'v4_old.png' });
+  const dog = await find('Doğru kararı'); await go(dog); await v.evaluate(() => { const s = document.querySelector('.screen .scroll'); s && s.scrollTo(0, 9999); }); await W(400); await v.screenshot({ path: 'v4_timeline.png' });
+  const pub = await find('Korkuyordum'); await go(pub); await v.evaluate(() => { const s = document.querySelector('.screen .scroll'); s && s.scrollTo(0, 9999); }); await W(400); await v.screenshot({ path: 'v4_pub.png' });
+  const sealed = await v.evaluate(() => S.entries.find(e => e.state === 'sealed' && e.sealedUntil > Date.now() + 864e5 * 5).id); await go(sealed); await v.screenshot({ path: 'v4_sealed.png' });
+  const ready = await v.evaluate(() => S.entries.find(e => e.state === 'sealed' && e.sealedUntil < Date.now()).id); await go(ready); await v.screenshot({ path: 'v4_ready.png' });
+  await v.click('.btn-primary[data-act="crack"]'); await W(300); await v.screenshot({ path: 'v4_crack.png' }); await W(1500); await v.screenshot({ path: 'v4_opened.png' });
+  const dr = await v.evaluate(() => S.entries.find(e => e.state === 'draft').id); await go(dr); await v.screenshot({ path: 'v4_draft.png' });
+  await go(bus); await v.click('[data-act="menu"]'); await W(700); await v.screenshot({ path: 'v4_menu.png' });
+  await v.evaluate(() => { UI.sheet = null; render(); }); await W(300); await v.click('.actionbar [data-act="edit"]'); await W(900); await v.screenshot({ path: 'v4_edit.png' });
+  await go(bus); await v.evaluate(id => ACT.reflect({ id }), bus); await W(800); await v.screenshot({ path: 'v4_reflect.png' });
+  await b.close();
+})();

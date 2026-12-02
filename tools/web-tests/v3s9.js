@@ -1,0 +1,24 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+  const v = await ctx.newPage(); const W = ms => v.waitForTimeout(ms);
+  await v.goto('file:///home/user/unsaid-demo/v3.html'); await W(1200);
+  await v.evaluate(async () => { S.onboarded = true; await ACT.seed(); UI.banner = null; document.querySelector('.banner')?.remove(); }); await W(1200);
+  const id = await v.evaluate(() => { const e = S.entries.find(x => x.state === 'kept' && x.versions.length > 1) || S.entries.find(x => x.state === 'kept'); UI.stack = [{ v: 'home' }, { v: 'detail', id: e.id }]; render(); return e.id; }); await W(900);
+  await v.evaluate(id => ACT.share({ id }), id); await W(900); await v.screenshot({ path: 'v9_share.png' });
+  await v.fill('#rcp', 'Deniz'); await v.evaluate(() => { UI.share.open = '7d'; render(); }); await W(500); await v.screenshot({ path: 'v9_share_open.png', fullPage: true });
+  await v.evaluate(() => { UI.share.when = 'later'; render(); }); await W(500); await v.screenshot({ path: 'v9_share_later.png' });
+  await v.evaluate(() => { UI.share.when = 'now'; UI.share.open = 'now'; render(); }); await W(300);
+  await v.evaluate(() => ACT['share-next']()); await W(900); await v.screenshot({ path: 'v9_preview.png' });
+  await v.evaluate(() => { UI.share.consent = true; render(); }); await W(300); await v.click('[data-act="share-create"]'); await W(1500); await v.screenshot({ path: 'v9_grant.png' });
+  await v.click('[data-act="recip"]'); await W(900); await v.screenshot({ path: 'v9_recip_invite.png' });
+  await v.click('[data-act="rstep"]'); await W(900); await v.screenshot({ path: 'v9_recip_verify.png' });
+  const code = await v.evaluate(() => S.entries.flatMap(e => e.shares).slice(-1)[0].code); await v.fill('.otp', code); await v.click('[data-act="rverify"]'); await W(900); await v.screenshot({ path: 'v9_recip_ready.png' });
+  await v.click('[data-act="rstep"]'); await W(1200); await v.screenshot({ path: 'v9_recip_content.png' });
+  await v.evaluate(() => ACT.back()); await W(800); await v.click('[data-act="revoke"]'); await W(800); await v.screenshot({ path: 'v9_revoke.png' });
+  await v.evaluate(() => ACT['close-sheet']()); await W(500);
+  await v.evaluate(id => { UI.stack = [{ v: 'home' }, { v: 'detail', id }]; render(); }, id); await W(900); await v.evaluate(() => document.querySelector('.scroll').scrollTo(0, 9999)); await W(400); await v.screenshot({ path: 'v9_detail.png' });
+  await v.evaluate(() => { UI.stack = [{ v: 'time' }]; render(); }); await W(900); await v.evaluate(() => document.querySelector('.scroll').scrollTo(0, 400)); await W(400); await v.screenshot({ path: 'v9_time.png' });
+  await v.evaluate(() => { UI.stack = [{ v: 'time' }]; render(); openComposer('new', { kind: 'text', to: true }); }); await W(1000); await v.screenshot({ path: 'v9_to.png' });
+  await b.close();
+})();
