@@ -98,7 +98,9 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
       'worklet';
       // pinching further out at the smallest size leaves for Gökyüzü
       if (!edged.get() && pinch0.get() * e.scale < ZMIN * 0.72 && pinch0.get() <= ZMIN * 1.6) { edged.set(true); runOnJS(onToHuman)(); return; }
-      const cz = z.get(), nz = clamp(cz * e.scaleChange, ZMIN, ZMAX), f = nz / cz;
+      // runs on the UI thread: only plain math here (calling a regular JS helper crashes the app)
+      const sc = e.scaleChange > 0 ? e.scaleChange : 1;
+      const cz = z.get(), nz = Math.min(ZMAX, Math.max(ZMIN, cz * sc)), f = nz / cz;
       x.set(e.focalX - (e.focalX - x.get()) * f); y.set(e.focalY - (e.focalY - y.get()) * f); z.set(nz);
     },
     onDeactivate: () => { 'worklet'; runOnJS(save)(); },
