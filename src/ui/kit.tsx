@@ -113,3 +113,41 @@ function Orbiter({ radius, dur, from, size }: { radius: number; dur: number; fro
     </Animated.View>
   );
 }
+
+type ChipTone = 'default' | 'lav' | 'sand' | 'sage' | 'slate' | 'dashed';
+const CHIP: Record<ChipTone, { bg: string; fg: string }> = {
+  default: { bg: C.fill1, fg: C.ink2 },
+  lav: { bg: 'rgba(190,175,255,0.10)', fg: '#D6CCFF' },
+  sand: { bg: 'rgba(255,215,160,0.09)', fg: '#F1D2A0' },
+  sage: { bg: 'rgba(150,240,200,0.08)', fg: '#A8E6CC' },
+  slate: { bg: 'rgba(160,190,255,0.08)', fg: '#BFD0F2' },
+  dashed: { bg: 'transparent', fg: C.ink2 },
+};
+/** v3's small label chip (status, counts). */
+export function Chip({ label, icon, tone = 'default' }: { label: string; icon?: IconName; tone?: ChipTone }) {
+  const t = CHIP[tone];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, paddingHorizontal: 9, borderRadius: 7, backgroundColor: t.bg, borderWidth: tone === 'dashed' ? 1 : 0, borderColor: C.hair, alignSelf: 'flex-start' }}>
+      {icon && <Icon name={icon} size={12} color={t.fg} />}
+      <T style={{ fontSize: 11.5, fontWeight: '600', letterSpacing: 0.23, color: t.fg }}>{label}</T>
+    </View>
+  );
+}
+
+/** small caps label above a section (ZAMAN ÇİZGİSİ) */
+export function Eyebrow({ children }: { children: string }) {
+  return <T style={{ fontSize: 11.5, letterSpacing: 2.5, color: C.ink3, fontWeight: '600' }}>{children}</T>;
+}
+
+/** a row in a sheet's option list (v3 ".opt") */
+export function Opt({ icon, title, danger, onPress, last }: { icon: IconName; title: string; danger?: boolean; onPress(): void; last?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => { tick(); onPress(); }}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, paddingHorizontal: 2, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.hair, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.fill1, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={18} color={danger ? C.danger : '#fff'} />
+      </View>
+      <T style={{ flex: 1, fontSize: 15, fontWeight: '500', color: danger ? C.danger : C.ink }}>{title}</T>
+    </Pressable>
+  );
+}

@@ -63,7 +63,7 @@ export default function Evren() {
     <View style={{ flex: 1 }}>
       {view === 'board' && ready && (
         <Board list={items} now={now} camera={app.camera} hintSeen={app.hintSeen}
-          onOpen={open}
+          onOpen={id => router.push({ pathname: '/unsaid/[id]', params: { id, via: 'board' } })}
           onMove={(id, pos) => { const u = get(id); if (u) update({ ...u, pos }); }}
           onCam={c => setApp(a => ({ ...a, camera: c }))}
           onHintSeen={() => setApp(a => ({ ...a, hintSeen: true }))}

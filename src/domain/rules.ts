@@ -109,6 +109,12 @@ export function dueReminders(list: Unsaid[], now: number): Unsaid[] {
   return list.filter(u => u.reminder?.state === 'scheduled' && now >= u.reminder.at).map(u => ({ ...u, reminder: { ...u.reminder!, state: 'fired' as const } }));
 }
 
+/** "Kopyasını oluştur": a new draft with the same content, nowhere sent */
+export function duplicate(u: Unsaid, app: AppState, now: number): { u: Unsaid; app: AppState } {
+  const r = newUnsaid(app, now);
+  return { u: withDraft(r.u, blocksOf(u).map(b => ({ ...b, id: uid() })), now), app: r.app };
+}
+
 /* ---------- notes ---------- */
 export function addReflection(u: Unsaid, text: string, now: number): Unsaid {
   if (!canSeeContent(u)) throw new RuleError('Mühürlüyken not eklenemez.');

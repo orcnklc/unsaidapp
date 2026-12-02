@@ -36,7 +36,9 @@ export default function RootLayout() {
                 {/* the writing sheet: your universe stays behind it */}
                 <Stack.Screen name="compose" options={{ presentation: 'containedTransparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
                 <Stack.Screen name="decide/[id]" options={{ animation: 'none' }} />
-                <Stack.Screen name="unsaid/[id]" />
+                <Stack.Screen name="unsaid/[id]" options={{ animation: 'none' }} />
+                <Stack.Screen name="write/[id]" options={{ animation: 'none' }} />
+                <Stack.Screen name="reflect/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="search" />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
