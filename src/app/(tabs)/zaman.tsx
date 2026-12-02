@@ -8,7 +8,6 @@ import { useStore } from '../../state/store';
 import type { Unsaid } from '../../domain/types.ts';
 import { DAY, KIND_LABEL, blocksOf, dayKey, deliverAt, entryLabel, grantState, isSealed, kindOf, sealReady, textOf } from '../../domain/rules.ts';
 import { fmtDT } from '../../domain/format.ts';
-import { useFeedback } from '../../ui/feedback';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Chip, T, tick } from '../../ui/kit';
@@ -32,7 +31,6 @@ function agoLabel(ts: number, now: number) { const d = Math.floor((now - ts) / D
 export default function Zaman() {
   useNoGalaxy();
   const { items, now: clock } = useStore();
-  const { toast } = useFeedback();
   const insets = useSafeAreaInsets();
   const [, tickNow] = useState(0);
   useEffect(() => { const iv = setInterval(() => tickNow(x => x + 1), 30000); return () => clearInterval(iv); }, []);
@@ -109,7 +107,7 @@ export default function Zaman() {
           {grants.length ? (
             <Sect>
               {grants.map(({ u, g, q, at }) => (
-                <Card key={g.id} i={i++} onPress={() => open(u.id)} label={`${g.recipient || 'Adsız alıcı'} için`}>
+                <Card key={g.id} i={i++} onPress={() => router.push({ pathname: '/grant/[id]', params: { id: u.id, g: g.id } })} label={`${g.recipient || 'Adsız alıcı'} için`}>
                   <Pearl hue={3} size={44} still />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', letterSpacing: -0.25 }}>{`${g.recipient || 'Adsız alıcı'} için`}</T>
@@ -121,7 +119,7 @@ export default function Zaman() {
             </Sect>
           ) : <T style={{ color: C.ink3, fontSize: 14, paddingVertical: 6, paddingHorizontal: 2 }}>Henüz kimseye bir şey göndermedin.</T>}
           <Sect>
-            <Big icon="send" title="Birine yaz" sub="Şimdi ya da o gün ulaşsın" onPress={() => toast('Birine gönder 9. adımda geliyor.')} />
+            <Big icon="send" title="Birine yaz" sub="Şimdi ya da o gün ulaşsın" onPress={() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'to' } })} />
           </Sect>
         </Group>
 

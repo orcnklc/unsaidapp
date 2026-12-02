@@ -66,7 +66,7 @@ export const BlockEditor = forwardRef<EditorRef, Props>(function BlockEditor({ b
             <View key={b.id}>
               <TextInput multiline autoFocus={autoFocus && i === blocks.length - 1} value={b.text ?? ''} onChangeText={t => set(b.id, { text: t })} accessibilityLabel="Yazı"
                 placeholder={i === firstText ? placeholder : 'Devam et…'} placeholderTextColor={placeholderColor}
-                style={{ minHeight: i === firstText ? lineHeight * 4.5 : lineHeight + 12, color: C.ink, fontSize, lineHeight, fontFamily: F.light, textAlignVertical: 'top', paddingHorizontal: 0, paddingVertical: 6, outlineWidth: 0 } as object} />
+                style={{ minHeight: i === firstText ? lineHeight * 4.5 : lineHeight + 12, color: C.ink, fontSize, lineHeight, fontFamily: F.light, textAlignVertical: 'top', paddingHorizontal: 0, paddingVertical: 6, outlineWidth: 0, outlineStyle: 'none' } as object} />
               <WordMirror ref={r => { mirrors.current[b.id] = r; }} text={b.text ?? ''} fontSize={fontSize} lineHeight={lineHeight} top={6} />
             </View>
           );

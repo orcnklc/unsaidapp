@@ -112,7 +112,6 @@ export default function Detail() {
 
   /* ---------- actions ---------- */
   const edit = () => { tick(); router.push({ pathname: '/write/[id]', params: { id: u.id, mode: draft ? 'draft' : 'edit' } }); };
-  const notYet = (step: number, what: string) => toast(`${what} ${step}. adımda geliyor.`);
   const doCrack = () => {
     if (!ready) return;
     feel('open');
@@ -175,7 +174,7 @@ export default function Detail() {
                 <>
                   <Act icon="edit" label="Düzenle" onPress={edit} />
                   <Act icon="lock" label="Mühürle" onPress={() => setSheet('seal')} />
-                  <Act icon="send" label="Gönder" onPress={() => notYet(9, 'Birine gönder')} />
+                  <Act icon="send" label="Gönder" onPress={() => router.push({ pathname: '/share/[id]', params: { id: u.id } })} />
                   <Act icon="globe" label={u.public && ['pending', 'published'].includes(u.public.state) ? 'Gökyüzünde' : 'Gökyüzü'} onPress={() => (u.public && ['pending', 'published'].includes(u.public.state) ? router.push({ pathname: '/felt', params: { tab: 'in' } }) : router.push({ pathname: '/public/[id]', params: { id: u.id } }))} />
                 </>
               )}
@@ -272,10 +271,11 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
     <Card key="s">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><H3 icon="send">Gönderilenler</H3><Chip tone="sand" label="DEMO" /></View>
       {u.shares.map((g, i) => { const st = grantState(g, now); return (
-        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+        <Pressable key={g.id} accessibilityRole="button" onPress={() => { tick(); router.push({ pathname: '/grant/[id]', params: { id: u.id, g: g.id } }); }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.7 : 1 })}>
           <T style={{ fontSize: 15 }}>{g.recipient || 'Adsız alıcı'}<T style={{ fontSize: 13, color: C.ink3 }}>{` · sürüm ${g.versionSeq}`}</T></T>
           <Chip tone={st === 'available' ? 'sage' : st === 'scheduled' || st === 'queued' ? 'sand' : 'default'} label={GRANT_LABEL[st]} />
-        </View>); })}
+        </Pressable>); })}
     </Card>);
   if (u.public?.state) {
     const p = u.public;

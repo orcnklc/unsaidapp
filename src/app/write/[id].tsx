@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +31,7 @@ const FS = 28, LH = 35;
  */
 export default function Write() {
   useNoGalaxy();
-  const { id, mode, h: echoParam } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' | 'future' | 'echo'; h?: string }>();
+  const { id, mode, h: echoParam } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' | 'future' | 'echo' | 'to'; h?: string }>();
   const { get, update, remove, createDraft, now, app, items } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
@@ -44,6 +44,9 @@ export default function Write() {
   const echoOf = echoParam ?? get(id)?.echoOf ?? null;
   const thought = echoOf ? findThought(echoOf, app, items) : undefined;
   const [showTo, setShowTo] = useState(!!get(id)?.showTo);
+  // "Birine yaz": a letter to someone, with a "Kime" line on top
+  const letter = mode === 'to' || typeof get(id)?.to === 'string';
+  const [to, setTo] = useState(get(id)?.to ?? '');
   const [createdId, setCreatedId] = useState<string | null>(null);
   const u0 = get(createdId ?? id);
   const [start] = useState<Block[]>(() => (u0 ? (edit ? curVersion(u0).blocks.map(b => ({ ...b, id: uid() })) : (u0.draft ?? []).map(b => ({ ...b }))) : []));
@@ -69,10 +72,10 @@ export default function Write() {
     const clean = bl.filter(nonEmpty);
     if (!uRef.current) {
       // "Kendine yaz": the draft exists from the first word on, marked for the future
-      const d = createDraft(clean, echo ? { echoOf, showTo, hue: 3 } : { future: true, hue: 5 });
+      const d = createDraft(clean, echo ? { echoOf, showTo, hue: 3 } : letter ? { to } : { future: true, hue: 5 });
       uRef.current = d; setCreatedId(d.id); setSaved(true); return;
     }
-    const next = { ...uRef.current, draft: clean, showTo: echo ? showTo : uRef.current.showTo, updatedAt: now() };
+    const next = { ...uRef.current, draft: clean, showTo: echo ? showTo : uRef.current.showTo, ...(letter ? { to } : {}), updatedAt: now() };
     uRef.current = next; update(next); setSaved(true);
   };
   const change = (bl: Block[], soon = false) => {
@@ -84,13 +87,13 @@ export default function Write() {
   const add = (b: Block) => change(withAdded(blocks, b), true);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  if (!u0 && !future && !echo) return null;
+  if (!u0 && !future && !echo && !letter) return null;
   const hue = HUES[(u0?.hue ?? 5) % HUES.length];
 
   const back = () => {
     if (timer.current) clearTimeout(timer.current);
     if (edit) { if (changed) { Keyboard.dismiss(); setUnsaved(true); return; } router.back(); return; }
-    if (empty) { if (uRef.current) remove(uRef.current.id); if (future || echo) router.back(); else router.dismissTo('/'); return; }
+    if (empty) { if (uRef.current) remove(uRef.current.id); if (future || echo || letter) router.back(); else router.dismissTo('/'); return; }
     persist(); router.back(); toast('Taslak kaydedildi.');
   };
   const done = () => {
@@ -153,6 +156,15 @@ export default function Write() {
               )}
             </View>
           )}
+          {letter && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 12, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(238,236,246,0.05)' }}>
+              <Icon name="send" size={15} color={C.ink2} />
+              <T style={{ fontSize: 14, fontWeight: '600', color: C.ink2 }}>Kime</T>
+              <TextInput accessibilityLabel="Kime" value={to} placeholder="Örn. Kızım" placeholderTextColor={C.ink3} autoCorrect={false}
+                onChangeText={v => { setTo(v); if (uRef.current) { const n = { ...uRef.current, to: v, updatedAt: now() }; uRef.current = n; update(n); } }}
+                style={[{ flex: 1, minWidth: 0, paddingVertical: 4, fontSize: 16, color: C.ink, fontFamily: F.regular }, { outlineWidth: 0 } as object]} />
+            </View>
+          )}
           {future && (
             <View style={{ borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, marginTop: 6, marginBottom: 10, backgroundColor: 'rgba(190,175,255,0.07)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="clock" size={16} color="#D6CCFF" />
@@ -165,7 +177,7 @@ export default function Write() {
             </View>
           )}
           <BlockEditor ref={editor} blocks={blocks} onChange={bl => change(bl)} fontSize={FS} lineHeight={LH} autoFocus
-            placeholder={echo ? 'Seninki…' : future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'}
+            placeholder={echo ? 'Seninki…' : letter ? (to.trim() ? `Sevgili ${to.trim()}…` : 'Ona söylemek istediğin…') : future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'}
             onEditDrawing={bid => { Keyboard.dismiss(); setDraw({ bid }); }} />
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 12, padding: 6 }}>

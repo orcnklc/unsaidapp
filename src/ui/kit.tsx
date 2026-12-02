@@ -18,14 +18,15 @@ export function T({ style, ...p }: TextProps) {
 /** v3's feel('tick'): a soft click and a light touch on every button */
 export const tick = () => feel('tick');
 
-export function Btn({ title, kind = 'primary', icon, onPress, disabled, style }: { title: string; kind?: 'primary' | 'secondary' | 'danger'; icon?: IconName; onPress?: PressableProps['onPress']; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Btn({ title, kind = 'primary', icon, iconRight, onPress, disabled, style }: { title: string; kind?: 'primary' | 'secondary' | 'danger'; icon?: IconName; iconRight?: IconName; onPress?: PressableProps['onPress']; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
   const bg = kind === 'primary' ? C.white : kind === 'danger' ? 'rgba(255,92,92,0.14)' : C.fill1;
   const fg = kind === 'primary' ? C.onWhite : kind === 'danger' ? '#FF9A9A' : C.ink;
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={e => { tick(); onPress?.(e); }}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={e => { tick(); onPress?.(e); }}
       style={({ pressed }) => [{ minHeight: 50, paddingHorizontal: 20, borderRadius: R.btn, backgroundColor: bg, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.32 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       {icon && <Icon name={icon} size={18} color={fg} />}
       <T style={{ color: fg, fontSize: 15, fontWeight: '600' }}>{title}</T>
+      {iconRight && <Icon name={iconRight} size={18} color={fg} />}
     </Pressable>
   );
 }
@@ -116,14 +117,10 @@ function Orbiter({ radius, dur, from, size }: { radius: number; dur: number; fro
 }
 
 type ChipTone = 'default' | 'lav' | 'sand' | 'sage' | 'slate' | 'dashed';
-const CHIP: Record<ChipTone, { bg: string; fg: string }> = {
-  default: { bg: C.fill1, fg: C.ink2 },
-  lav: { bg: 'rgba(190,175,255,0.10)', fg: '#D6CCFF' },
-  sand: { bg: 'rgba(255,215,160,0.09)', fg: '#F1D2A0' },
-  sage: { bg: 'rgba(150,240,200,0.08)', fg: '#A8E6CC' },
-  slate: { bg: 'rgba(160,190,255,0.08)', fg: '#BFD0F2' },
-  dashed: { bg: 'transparent', fg: C.ink2 },
-};
+// v3's space edition paints every chip the same quiet grey (".chip{background:var(--fill-1)!important;color:var(--ink-2)!important}");
+// the tones are kept so the meaning stays in the code.
+const GREY = { bg: C.fill1, fg: C.ink2 };
+const CHIP: Record<ChipTone, { bg: string; fg: string }> = { default: GREY, lav: GREY, sand: GREY, sage: GREY, slate: GREY, dashed: { bg: 'transparent', fg: C.ink2 } };
 /** v3's small label chip (status, counts). */
 export function Chip({ label, icon, tone = 'default', center }: { label: string; icon?: IconName; tone?: ChipTone; center?: boolean }) {
   const t = CHIP[tone];

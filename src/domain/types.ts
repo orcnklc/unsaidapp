@@ -54,6 +54,7 @@ export interface Grant {
   openAt: number;
   expiry: number | null;
   state: 'active' | 'revoked';
+  revokedAt?: number;
   createdAt: number;
   code: string;
 }
@@ -86,6 +87,8 @@ export interface Unsaid {
   earlyAt?: number | null;
   openedAt?: number;
 
+  /** "Birine yaz": who it is for (a name, or '' while still unnamed) */
+  to?: string;
   echoOf?: string | null;
   showTo?: boolean;
   note?: EchoNote;

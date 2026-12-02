@@ -164,11 +164,10 @@ export const GRANT_LABEL: Record<GrantView, string> = { queued: 'Yolda', schedul
 export const activeGrants = (u: Unsaid, now: number) => u.shares.filter(g => ['queued', 'scheduled', 'available'].includes(grantState(g, now)));
 export function addGrant(u: Unsaid, g: Omit<Grant, 'id' | 'state' | 'createdAt' | 'code'>, now: number): { u: Unsaid; g: Grant } {
   if (u.state === 'draft') u = keep(u, now);
-  if (!g.recipient.trim()) throw new RuleError('Kime gönderdiğini yaz.');
   const grant: Grant = { ...g, recipient: g.recipient.trim(), id: uid(), state: 'active', createdAt: now, code: String(100000 + Math.floor(Math.random() * 900000)) };
   return { u: { ...u, shares: [...u.shares, grant], updatedAt: now }, g: grant };
 }
-export const revokeGrant = (u: Unsaid, gid: string, now: number): Unsaid => ({ ...u, shares: u.shares.map(g => (g.id === gid ? { ...g, state: 'revoked' as const } : g)), updatedAt: now });
+export const revokeGrant = (u: Unsaid, gid: string, now: number): Unsaid => ({ ...u, shares: u.shares.map(g => (g.id === gid ? { ...g, state: 'revoked' as const, revokedAt: now } : g)), updatedAt: now });
 
 /* ---------- gentle things ---------- */
 /** A private, gentle support note on the decision screen; nothing is sent anywhere. */

@@ -124,7 +124,7 @@ export default function Decide() {
       }
       case 'd-seal': update(keep(u, now)); setSheet('seal'); return;
       case 'd-remind': update(withPub(keep(u, now))); setSheet('remind'); return;
-      case 'd-share': { const e = withPub(keep(u, now)); update(e); landHome(e); toast('Birine gönder 9. adımda geliyor.'); return; }
+      case 'd-share': { const e = withPub(keep(u, now)); update(e); landHome(e); setTimeout(() => router.push({ pathname: '/share/[id]', params: { id: e.id } }), 60); return; }
       case 'd-draft': landHome(u); toast('Taslak olarak kaydedildi.'); return;
       case 'del': setSheet('del'); return;
     }
@@ -189,7 +189,9 @@ export default function Decide() {
             {DECIDE.map((o, i) => {
               const p = optPos(i);
               const blocked = pub && PUB_BLOCKED.has(o.act);
-              return <Option key={o.act} o={o} i={i} x={p.x} y={p.y} c={{ x: cx, y: cy }} show={!wait} near={near === i} blocked={blocked}
+              // v3: something written "Birine" offers sending as the natural choice
+              const isDef = typeof u.to === 'string' ? o.act === 'd-share' : !!o.def;
+              return <Option key={o.act} o={o} i={i} x={p.x} y={p.y} c={{ x: cx, y: cy }} show={!wait} near={near === i} blocked={blocked} isDef={isDef}
                 label={o.act === 'd-keep' && pub ? 'Tut ve bırak' : o.label} onPress={() => act(o.act)} />;
             })}
             <View style={{ position: 'absolute', left: cx - CORE / 2, top: cy - CORE / 2, width: CORE, height: CORE, zIndex: 3 }}>
@@ -260,7 +262,7 @@ function Guide({ R, x, y, show, pub }: { R: number; x: number; y: number; show: 
 }
 
 /** one choice: springs out from the centre along its spoke */
-function Option({ o, i, x, y, c, show, near, blocked, label, onPress }: { o: (typeof DECIDE)[number]; i: number; x: number; y: number; c: { x: number; y: number }; show: boolean; near: boolean; blocked: boolean; label: string; onPress(): void }) {
+function Option({ o, i, x, y, c, show, near, blocked, isDef, label, onPress }: { o: (typeof DECIDE)[number]; i: number; x: number; y: number; c: { x: number; y: number }; show: boolean; near: boolean; blocked: boolean; isDef: boolean; label: string; onPress(): void }) {
   const reduce = useReducedMotion();
   const p = useSharedValue(show && reduce ? 1 : 0);
   useEffect(() => { if (show) p.set(reduce ? 1 : withDelay((0.15 + i * 0.06) * 1000, withTiming(1, { duration: 700, easing: SPRING }))); else p.set(0); }, [show, i, reduce, p]);
@@ -268,7 +270,7 @@ function Option({ o, i, x, y, c, show, near, blocked, label, onPress }: { o: (ty
     const k = p.get();
     return { opacity: Math.min(1, Math.max(0, k)) * (blocked ? 0.22 : 1), transform: [{ translateX: (1 - k) * (c.x - x) }, { translateY: (1 - k) * (c.y - y) }, { scale: 0.2 + 0.8 * k }] };
   });
-  const def = !!o.def, warn = o.act === 'del', lit = near || def;
+  const def = isDef, warn = o.act === 'del', lit = near || def;
   return (
     <Animated.View style={[{ position: 'absolute', left: x - 46, top: y - 36, width: 92, alignItems: 'center', gap: 6 }, st]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={onPress} hitSlop={6}
