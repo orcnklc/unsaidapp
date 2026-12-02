@@ -1,0 +1,52 @@
+# Runs the app on an iPhone simulator in Expo's cloud and plays the test flows in .maestro/.
+# Triggered by pushing to the `test-ios` branch (so tests run only when asked, to save the free quota).
+# The native app is built once; later runs only swap in the new JavaScript (repack).
+name: Test on iOS simulator
+
+on:
+  push:
+    branches: ['test-ios']
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    name: Find a simulator build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: e2e-test
+      simulator: true
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  repack:
+    name: Reuse it with the new code
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: repack
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+
+  build:
+    name: Build for the simulator
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: e2e-test
+
+  maestro:
+    name: Play the test flows
+    after: [repack, build]
+    type: maestro
+    params:
+      build_id: ${{ needs.repack.outputs.build_id || needs.build.outputs.build_id }}
+      flow_path: ['.maestro']
+      record_screen: true
+      device_identifier: 'iPhone 16'

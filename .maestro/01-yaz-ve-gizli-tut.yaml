@@ -1,0 +1,32 @@
+appId: com.orcnklc.unsaidapp
+name: Boş evren → yaz → Bitti → karar → Gizli tut
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Söylenemeyen ne var?"
+    timeout: 20000
+- takeScreenshot: 01-bos-evren
+- tapOn: "Yazmaya başla"
+- extendedWaitUntil:
+    visible: "Bitti"
+    timeout: 5000
+- inputText: "Babama hiç söylemedim."
+- extendedWaitUntil:
+    visible: "Kaydedildi"
+    timeout: 4000
+- takeScreenshot: 01-panel
+- tapOn: "Bitti"
+- extendedWaitUntil:
+    visible: "Gizli tut"
+    timeout: 8000
+- assertVisible: "Mühürle"
+- assertVisible: "Unut"
+- assertVisible: "Gökyüzüne de bırak"
+- takeScreenshot: 01-karar
+- tapOn: "Gizli tut"
+- extendedWaitUntil:
+    visible: "1 Unsaid"
+    timeout: 6000
+- takeScreenshot: 01-evrene-dondu

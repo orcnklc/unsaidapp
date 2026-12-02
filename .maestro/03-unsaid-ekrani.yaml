@@ -1,0 +1,52 @@
+appId: com.orcnklc.unsaidapp
+name: Unsaid ekranı → sürümler, düzenle, not, mühür aç
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Söylenemeyen ne var?"
+    timeout: 20000
+- tapOn:
+    text: ".*Örnek Unsaid.*"
+- extendedWaitUntil:
+    visible: "8 Unsaid"
+    timeout: 8000
+- tapOn: "Liste"
+- tapOn: "Bugün otobüste.*"
+- extendedWaitUntil:
+    visible: "Gizli · yalnızca sen"
+    timeout: 5000
+- takeScreenshot: 03-unsaid
+- tapOn: "Orijinal · .*"
+- assertVisible: "Eski sürüm"
+- tapOn: "Not ekle"
+- inputText: "Şimdi daha iyi anlıyorum."
+- tapOn: "Notu kaydet"
+- extendedWaitUntil:
+    visible: "Şimdi daha iyi anlıyorum."
+    timeout: 5000
+- tapOn: "Düzenle"
+- extendedWaitUntil:
+    visible: "Yeni sürüm · 3"
+    timeout: 5000
+- inputText: " Teşekkürler."
+- takeScreenshot: 03-duzenle
+- tapOn: "Bitti"
+- extendedWaitUntil:
+    visible: "Sürüm 3 · .*"
+    timeout: 6000
+- takeScreenshot: 03-surum-3
+- tapOn: "Geri"
+- tapOn: "Zaman"
+- tapOn: "Zamanı geldi.*"
+- extendedWaitUntil:
+    visible: "Aç"
+    timeout: 5000
+- tapOn:
+    text: "Aç"
+    index: 0
+- extendedWaitUntil:
+    visible: "Bir ay sonraki bana.*"
+    timeout: 6000
+- takeScreenshot: 03-muhur-acildi

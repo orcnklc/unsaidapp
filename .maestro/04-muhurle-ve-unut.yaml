@@ -1,0 +1,52 @@
+appId: com.orcnklc.unsaidapp
+name: Mühürle (basılı tut) ve Unut (basılı tut)
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Söylenemeyen ne var?"
+    timeout: 20000
+- tapOn: "Yazmaya başla"
+- inputText: "Bunu bir hafta sonra oku."
+- tapOn: "Bitti"
+- extendedWaitUntil:
+    visible: "Mühürle"
+    timeout: 8000
+- tapOn: "Mühürle"
+- extendedWaitUntil:
+    visible: "AÇILIŞ"
+    timeout: 5000
+- tapOn: "7 gün"
+- takeScreenshot: 04-muhur-paneli
+- longPressOn: "Basılı tut"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- runFlow:
+    when:
+      visible: "İzin Ver"
+    commands:
+      - tapOn: "İzin Ver"
+- extendedWaitUntil:
+    visible: "1 Unsaid"
+    timeout: 8000
+- takeScreenshot: 04-muhurlendi
+- tapOn: "Yeni bir Unsaid yaz"
+- inputText: "Bunu sil."
+- tapOn: "Bitti"
+- extendedWaitUntil:
+    visible: "Unut"
+    timeout: 8000
+- tapOn: "Unut"
+- extendedWaitUntil:
+    visible: "Unutulsun mu?"
+    timeout: 5000
+- longPressOn: "Basılı tut"
+- extendedWaitUntil:
+    visible: "Unutuldu"
+    timeout: 6000
+- assertVisible: "1 Unsaid"
+- takeScreenshot: 04-unutuldu
