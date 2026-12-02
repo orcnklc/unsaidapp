@@ -78,13 +78,13 @@ export default function Gokyuzu() {
     const out: Placed[] = [];
     if (past) {
       const pk = pastPick(past.key);
-      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (pk[k] || []).forEach((id, i) => { if (!pastRead.has(id) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (pk[k] || []).forEach((id, i) => { if ((id === reading || !pastRead.has(id)) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
       return out;
     }
     for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (filled.H.slots[k] || []).forEach((id, i) => { if (id && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
     pool.filter(h => h.mine).forEach((h, i) => { const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' }); });
     return out;
-  }, [past, pastRead, filled.H.slots, pool]);
+  }, [past, pastRead, reading, filled.H.slots, pool]);
   const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni gelenler'] as [string, string], ...REGIONS].map(([key, label]) => ({
     key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean),
   })), [past, filled.H.slots]);
@@ -140,10 +140,11 @@ export default function Gokyuzu() {
       const d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = p; }
     }
     if (!best) { close(); toast('Hepsini okudun'); return; }
-    leaveFrom(reading); markSeen(best.h.id); feel('whoosh');
+    leaveFrom(reading); feel('whoosh');
     map.current?.focus(best.x, best.y);
     const nx = best.h.id;
-    setTimeout(() => { setPick(false); setEnter('right'); setReading(nx); }, 300);
+    // seen and read land together: marking it seen first would empty its slot and the camera would arrive at a different star
+    setTimeout(() => { setPick(false); setEnter('right'); setReading(nx); markSeen(nx); }, 300);
   };
   const light = (k: string) => {
     if (!reading) return;

@@ -65,7 +65,8 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
       const f = d === 'in' ? 1.4 : 1 / 1.4, cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * f)), px = W / 2, py = H / 2;
       const wx = (px - x.get()) / cz, wy = (py - y.get()) / cz; animateTo({ z: nz, x: px - wx * nz, y: py - wy * nz });
     },
-    focus: (fx, fy) => { const zz = Math.max(z.get(), 0.75); animateTo({ z: zz, x: W / 2 - fx * zz, y: H * 0.26 - fy * zz }); },
+    // the read star lands in the middle of the open sky between the header and the card
+    focus: (fx, fy) => { const zz = Math.max(z.get(), 0.75); animateTo({ z: zz, x: W / 2 - fx * zz, y: (HT + H * 0.5) / 2 - fy * zz }); },
     screenOf: (wx, wy) => ({ x: x.get() + wx * z.get(), y: y.get() + wy * z.get() }),
   }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z]);
 
@@ -122,7 +123,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             {all.map(([k]) => <Nebula key={k} k={k} on={reg === k} />)}
             {regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
-            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} onOpen={onOpen} />)}
+            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} onOpen={onOpen} />)}
           </Animated.View>
         </View>
       </GestureDetector>
@@ -162,10 +163,10 @@ function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
-function Star({ p, reading, arrive, glow, twin, onOpen }: { p: Placed; reading: boolean; arrive: boolean; glow: number; twin: boolean; onOpen(p: Placed): void }) {
+function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; onOpen(p: Placed): void }) {
   const reduce = useReducedMotion();
   const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
-  const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0);
+  const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0), ping = useSharedValue(1), dm = useSharedValue(dim ? 1 : 0);
   useEffect(() => {
     if (reduce) return;
     const d = (3.8 + (hh % 30) / 10) * 1000, e = Easing.inOut(Easing.sin), ph = ((hh % 40) / 10 * 1000 % d) / d;
@@ -174,16 +175,24 @@ function Star({ p, reading, arrive, glow, twin, onOpen }: { p: Placed; reading: 
     orb.set(withRepeat(withTiming(1, { duration: 6000, easing: Easing.linear }), -1, false));
   }, [reduce, hh, bob, g, orb]);
   useEffect(() => { if (arrive && !reduce) { a.set(0); a.set(withDelay(200, withTiming(1, { duration: 1000, easing: SPRING }))); } }, [arrive, reduce, a]);
-  useEffect(() => { ring.set(reading ? withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) }), -1, true) : 0); }, [reading, ring]);
+  useEffect(() => {
+    ring.set(reading && !reduce ? withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) }), -1, true) : 0);
+    // a landing ping: the moment you arrive at a star, a ring opens out of it
+    if (reading && !reduce) { ping.set(0); ping.set(withDelay(380, withTiming(1, { duration: 900, easing: EASE }))); }
+  }, [reading, reduce, ring, ping]);
+  // while you read one star, the others step back
+  useEffect(() => { dm.set(withTiming(dim ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [dim, reduce, dm]);
+  const ds = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * dm.get() }));
+  const ps = useAnimatedStyle(() => ({ opacity: 0.9 * (1 - ping.get()), transform: [{ scale: 1 + 1.6 * ping.get() }] }));
   const float = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get() * 1.4), transform: [{ translateY: -3 + bob.get() * 6 + (1 - a.get()) * 30 }, { scale: 0.2 + 0.8 * a.get() }] }));
   const halo = useAnimatedStyle(() => ({ opacity: GLOW[glow] * (0.85 + 0.15 * g.get()), transform: [{ scale: 0.96 + 0.08 * g.get() }] }));
-  const rs = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * ring.get() }] }));
+  const rs = useAnimatedStyle(() => ({ opacity: 0.75 + 0.25 * ring.get(), transform: [{ scale: 1 + 0.1 * ring.get() }] }));
   const os = useAnimatedStyle(() => ({ transform: [{ rotate: `${orb.get() * 360}deg` }] }));
   const hs = s * 2.24;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={p.h.mine ? 'Senin bıraktığın Unsaid' : p.region === 'yeni' ? 'Yeni bir Unsaid' : 'Anonim bir Unsaid'} onPress={() => onOpen(p)}
       style={{ position: 'absolute', left: p.x - Math.max(44, s) / 2, top: p.y - Math.max(44, s) / 2, width: Math.max(44, s), height: Math.max(44, s), alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, float]}>
+      <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, float, ds]}>
         {glow > 0 && (
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: hs, height: hs }, halo]}>
             <Svg width={hs} height={hs}>
@@ -199,7 +208,8 @@ function Star({ p, reading, arrive, glow, twin, onOpen }: { p: Placed; reading: 
         )}
         <Pearl hue={thoughtHue(p.h.id)} size={s} still />
         {p.h.mine && <View pointerEvents="none" style={{ position: 'absolute', width: s + 14, height: s + 14, borderRadius: s, borderWidth: 1.6, borderColor: C.ink2 }} />}
-        {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', shadowColor: '#C8BEFF', shadowOpacity: 0.35, shadowRadius: 9 }, rs]} />}
+        {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 2, borderColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 12 }, rs]} />}
+        {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' }, ps]} />}
       </Animated.View>
       {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
     </Pressable>
