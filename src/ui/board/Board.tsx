@@ -8,7 +8,8 @@ import Animated, {
   Easing, runOnJS, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg, { Circle, Defs, Polyline, RadialGradient, Stop } from 'react-native-svg';
+import { receivedLights } from '../../domain/human.ts';
 import type { Unsaid } from '../../domain/types.ts';
 import { activeGrants, blocksOf, clamp, entryLabel, hash, isSealed, kindOf, pearlSize, sealReady } from '../../domain/rules.ts';
 import { fmtD, fmtShort } from '../../domain/format.ts';
@@ -274,6 +275,8 @@ function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid
 
   // v3: with photo previews on, a photo Unsaid shows its picture inside the star
   const photo = preview && !sealed && kindOf(blocksOf(u)) === 'photo' ? uriOf(blocksOf(u)[0].assetId) : null;
+  // v3: an Unsaid of yours that people understood glows warm in your universe
+  const lit = receivedLights(u, now).length > 0;
   let title: string, sub: string;
   if (sealed) { title = ready ? 'Açılmaya hazır' : 'Mühürlü'; sub = u.sealedUntil ? fmtD(u.sealedUntil) : ''; }
   else { title = photo ? 'Fotoğraf' : entryLabel(u); sub = (u.state === 'draft' ? 'Taslak · ' : '') + fmtShort(u.createdAt) + (u.versions.length > 1 ? ` · ${u.versions.length} sürüm` : '') + (u.demo ? ' · örnek' : ''); }
@@ -286,6 +289,14 @@ function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 140, alignItems: 'center' }, box]}>
       <GestureDetector gesture={g}>
         <Animated.View accessible accessibilityRole="button" accessibilityLabel={aria} style={[{ width: size, height: size }, float]}>
+          {lit && (
+            <View pointerEvents="none" style={{ position: 'absolute', left: -size * 0.62, top: -size * 0.62, width: size * 2.24, height: size * 2.24, opacity: 0.62 }}>
+              <Svg width={size * 2.24} height={size * 2.24}>
+                <Defs><RadialGradient id={`lit${u.id}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFECC8" stopOpacity={0.7} /><Stop offset="0.55" stopColor="#FFD696" stopOpacity={0.18} /><Stop offset="1" stopColor="#FFD696" stopOpacity={0} /></RadialGradient></Defs>
+                <Circle cx={size * 1.12} cy={size * 1.12} r={size * 1.12} fill={`url(#lit${u.id})`} />
+              </Svg>
+            </View>
+          )}
           <Pearl hue={u.hue} size={size} sealed={sealed} ready={ready} draft={u.state === 'draft'} />
           {photo && <Image source={{ uri: photo }} contentFit="cover" style={{ position: 'absolute', left: size * 0.08, top: size * 0.08, width: size * 0.84, height: size * 0.84, borderRadius: size }} />}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, badges]}>

@@ -40,14 +40,14 @@ export function IconBtn({ name, label, onPress, style }: { name: IconName; label
 }
 
 /** Two-way switch from the home header (Evren | Liste). */
-export function Seg<K extends string>({ value, options, onChange, label }: { value: K; options: { k: K; label: string; icon?: IconName }[]; onChange: (k: K) => void; label: string }) {
+export function Seg<K extends string>({ value, options, onChange, label, full }: { value: K; options: { k: K; label: string; icon?: IconName }[]; onChange: (k: K) => void; label: string; full?: boolean }) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', backgroundColor: C.fill1, borderRadius: 11, padding: 3 }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', backgroundColor: C.fill1, borderRadius: 11, padding: 3, alignSelf: full ? 'stretch' : 'flex-start' }}>
       {options.map(o => {
         const on = o.k === value;
         return (
           <Pressable key={o.k} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { if (!on) { tick(); onChange(o.k); } }}
-            style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.fill3 : 'transparent' }}>
+            style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, flex: full ? 1 : undefined, backgroundColor: on ? C.fill3 : 'transparent' }}>
             {o.icon && <Icon name={o.icon} size={16} color={on ? '#fff' : C.ink2} />}
             <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{o.label}</T>
           </Pressable>
@@ -85,7 +85,7 @@ export function useSpin(durationMs: number) {
 }
 
 /** v3's empty state: tiny stars on slow orbits around one breathing, glowing +. */
-export function Void({ onPress }: { onPress: () => void }) {
+export function Void({ onPress, hideButton }: { onPress: () => void; hideButton?: boolean }) {
   const still = useReducedMotion();
   const b = useSharedValue(0);
   useEffect(() => { if (!still) b.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true); }, [still, b]);
@@ -95,11 +95,11 @@ export function Void({ onPress }: { onPress: () => void }) {
       <Orbiter radius={58} dur={26000} from={0} size={15} />
       <Orbiter radius={88} dur={34000} from={97} size={11} />
       <Orbiter radius={118} dur={46000} from={194} size={8} />
-      <Animated.View style={[{ position: 'absolute', width: 92, height: 92, borderRadius: 46, backgroundColor: 'rgba(200,190,255,0.35)' }, halo]} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Yazmaya başla" onPress={() => { tick(); onPress(); }}
+      {!hideButton && <Animated.View style={[{ position: 'absolute', width: 92, height: 92, borderRadius: 46, backgroundColor: 'rgba(200,190,255,0.35)' }, halo]} />}
+      {!hideButton && <Pressable accessibilityRole="button" accessibilityLabel="Yazmaya başla" onPress={() => { tick(); onPress(); }}
         style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }], shadowColor: '#C8BEFF', shadowOpacity: 0.5, shadowRadius: 20 })}>
         <Icon name="plus" size={28} color={C.onWhite} stroke={2} />
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -125,10 +125,10 @@ const CHIP: Record<ChipTone, { bg: string; fg: string }> = {
   dashed: { bg: 'transparent', fg: C.ink2 },
 };
 /** v3's small label chip (status, counts). */
-export function Chip({ label, icon, tone = 'default' }: { label: string; icon?: IconName; tone?: ChipTone }) {
+export function Chip({ label, icon, tone = 'default', center }: { label: string; icon?: IconName; tone?: ChipTone; center?: boolean }) {
   const t = CHIP[tone];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, paddingHorizontal: 9, borderRadius: 7, backgroundColor: t.bg, borderWidth: tone === 'dashed' ? 1 : 0, borderColor: C.hair, alignSelf: 'flex-start' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, paddingHorizontal: 9, borderRadius: 7, backgroundColor: t.bg, borderWidth: tone === 'dashed' ? 1 : 0, borderColor: C.hair, alignSelf: center ? 'center' : 'flex-start' }}>
       {icon && <Icon name={icon} size={12} color={t.fg} />}
       <T style={{ fontSize: 11.5, fontWeight: '600', letterSpacing: 0.23, color: t.fg }}>{label}</T>
     </View>

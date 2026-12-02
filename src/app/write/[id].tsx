@@ -6,19 +6,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import type { Block, Unsaid } from '../../domain/types.ts';
-import { addVersion, blocksEmpty, curVersion, keep, nonEmpty, sig, uid } from '../../domain/rules.ts';
+import { NOTE_MAX, addVersion, blocksEmpty, curVersion, keep, nonEmpty, sig, textOfBlocks, uid } from '../../domain/rules.ts';
+import { findThought } from '../../domain/human.ts';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
-import { Btn, Chip, IconBtn } from '../../ui/kit';
+import { Btn, Chip, IconBtn, T, tick } from '../../ui/kit';
 import { EASE } from '../../ui/motion';
 import { feel } from '../../ui/feel';
 import { BlockEditor, ensureTrailingText, withAdded, type EditorRef } from '../../ui/media/BlockEditor';
 import { DrawScreen } from '../../ui/media/DrawScreen';
 import { pickPhoto } from '../../ui/media/pickPhoto';
 import { VoiceSheet } from '../../ui/media/VoiceSheet';
-import { Sheet, SheetHead } from '../../ui/Sheet';
+import { Sheet, SheetHead, Switch } from '../../ui/Sheet';
 import { useNoGalaxy } from '../../ui/sky/SkyContext';
 import { C, F, HUES } from '../../ui/theme';
 
@@ -30,14 +31,19 @@ const FS = 28, LH = 35;
  */
 export default function Write() {
   useNoGalaxy();
-  const { id, mode } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' | 'future' }>();
-  const { get, update, remove, createDraft, now } = useStore();
+  const { id, mode, h: echoParam } = useLocalSearchParams<{ id: string; mode: 'draft' | 'edit' | 'future' | 'echo'; h?: string }>();
+  const { get, update, remove, createDraft, now, app, items } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const reduce = useReducedMotion();
   const future = mode === 'future', edit = mode === 'edit';
+  // "Bende de": your own words next to someone else's; a short, unsigned part may be shown to them
+  const echo = mode === 'echo' || !!get(id)?.echoOf;
+  const echoOf = echoParam ?? get(id)?.echoOf ?? null;
+  const thought = echoOf ? findThought(echoOf, app, items) : undefined;
+  const [showTo, setShowTo] = useState(!!get(id)?.showTo);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const u0 = get(createdId ?? id);
   const [start] = useState<Block[]>(() => (u0 ? (edit ? curVersion(u0).blocks.map(b => ({ ...b, id: uid() })) : (u0.draft ?? []).map(b => ({ ...b }))) : []));
@@ -50,6 +56,7 @@ export default function Write() {
   const editor = useRef<EditorRef>(null);
   const empty = blocksEmpty(blocks);
   const changed = sig(blocks) !== sig(start);
+  const noteLen = textOfBlocks(blocks.filter(nonEmpty)).trim().length;
 
   const enter = useSharedValue(reduce ? 1 : 0);
   useEffect(() => { enter.set(withTiming(1, { duration: 420, easing: EASE })); }, [enter]);
@@ -62,10 +69,10 @@ export default function Write() {
     const clean = bl.filter(nonEmpty);
     if (!uRef.current) {
       // "Kendine yaz": the draft exists from the first word on, marked for the future
-      const d = createDraft(clean, { future: true, hue: 5 });
+      const d = createDraft(clean, echo ? { echoOf, showTo, hue: 3 } : { future: true, hue: 5 });
       uRef.current = d; setCreatedId(d.id); setSaved(true); return;
     }
-    const next = { ...uRef.current, draft: clean, updatedAt: now() };
+    const next = { ...uRef.current, draft: clean, showTo: echo ? showTo : uRef.current.showTo, updatedAt: now() };
     uRef.current = next; update(next); setSaved(true);
   };
   const change = (bl: Block[], soon = false) => {
@@ -77,17 +84,21 @@ export default function Write() {
   const add = (b: Block) => change(withAdded(blocks, b), true);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  if (!u0 && !future) return null;
+  if (!u0 && !future && !echo) return null;
   const hue = HUES[(u0?.hue ?? 5) % HUES.length];
 
   const back = () => {
     if (timer.current) clearTimeout(timer.current);
     if (edit) { if (changed) { Keyboard.dismiss(); setUnsaved(true); return; } router.back(); return; }
-    if (empty) { if (uRef.current) remove(uRef.current.id); if (future) router.back(); else router.dismissTo('/'); return; }
+    if (empty) { if (uRef.current) remove(uRef.current.id); if (future || echo) router.back(); else router.dismissTo('/'); return; }
     persist(); router.back(); toast('Taslak kaydedildi.');
   };
   const done = () => {
     if (empty) { toast('Önce bir şey yaz ya da ekle.'); return; }
+    if (echo && showTo) {
+      const L = noteLen; if (!L) { toast('Ona yalnızca yazı gidebilir.'); return; }
+      if (L > NOTE_MAX) { feel('error'); toast(`Ona gidecek yazı en fazla ${NOTE_MAX} karakter.`); return; }
+    }
     if (timer.current) clearTimeout(timer.current);
     if (edit) {
       setUnsaved(false);
@@ -113,13 +124,35 @@ export default function Write() {
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
         <IconBtn name="back" label="Geri" onPress={back} />
         <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-          <Chip tone="dashed" label={edit && u0 ? `Yeni sürüm · ${curVersion(u0).seq + 1}` : future ? 'Gelecekteki sana' : 'Taslak · yalnızca sen'} />
+<Chip center tone={echo ? 'slate' : 'dashed'} label={edit && u0 ? `Yeni sürüm · ${curVersion(u0).seq + 1}` : echo ? 'Bende de · yalnızca sen' : future ? 'Gelecekteki sana' : 'Taslak · yalnızca sen'} />
           <View style={{ height: 16 }} accessibilityLiveRegion="polite">{saved && <Animated.Text entering={FadeIn.duration(300)} style={{ fontSize: 12, color: C.ink3, fontFamily: F.regular }}>Kaydedildi</Animated.Text>}</View>
         </View>
         <View style={{ width: 40 }} />
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+          {echo && thought && (
+            <View style={{ marginTop: 6, marginBottom: 6 }}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingBottom: 14, paddingLeft: 2 }}>
+                <LinearGradient pointerEvents="none" colors={['rgba(139,120,238,0.55)', 'rgba(139,120,238,0)']} style={{ position: 'absolute', left: 11, top: 26, bottom: -4, width: 1 }} />
+                <View style={{ width: 20, height: 20, marginTop: 3, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 7 }} />
+                </View>
+                <T style={{ flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '500', color: C.ink2 }}>{thought.t}</T>
+              </View>
+              <Pressable accessibilityRole="switch" aria-checked={showTo} accessibilityState={{ checked: showTo }} onPress={() => { tick(); const v = !showTo; setShowTo(v); if (uRef.current) { const n = { ...uRef.current, showTo: v }; uRef.current = n; update(n); } }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 34, minHeight: 40 }}>
+                <Switch on={showTo} small />
+                <T style={{ fontSize: 14, fontWeight: '600', color: showTo ? C.ink : C.ink2 }}>Ona da göster</T>
+                {showTo && <T style={{ marginLeft: 'auto', fontSize: 12, fontWeight: '600', color: noteLen > NOTE_MAX ? C.danger : C.ink3 }}>{`${noteLen}/${NOTE_MAX}`}</T>}
+              </Pressable>
+              {showTo && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 34, marginBottom: 12 }}>
+                  <Icon name="lock" size={13} color={C.ink3} /><T style={{ fontSize: 12.5, color: C.ink3 }}>Adsız · yalnızca yazı · cevap gelmez</T>
+                </View>
+              )}
+            </View>
+          )}
           {future && (
             <View style={{ borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, marginTop: 6, marginBottom: 10, backgroundColor: 'rgba(190,175,255,0.07)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="clock" size={16} color="#D6CCFF" />
@@ -132,7 +165,7 @@ export default function Write() {
             </View>
           )}
           <BlockEditor ref={editor} blocks={blocks} onChange={bl => change(bl)} fontSize={FS} lineHeight={LH} autoFocus
-            placeholder={future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'}
+            placeholder={echo ? 'Seninki…' : future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'}
             onEditDrawing={bid => { Keyboard.dismiss(); setDraw({ bid }); }} />
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 12, padding: 6 }}>

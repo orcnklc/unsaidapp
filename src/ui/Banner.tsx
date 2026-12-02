@@ -7,11 +7,12 @@ import * as Haptics from 'expo-haptics';
 import { useStore } from '../state/store';
 import { syncNotifications, onNotificationOpen } from '../state/notify';
 import { dueReminders, sealReady } from '../domain/rules.ts';
+import { receivedLights } from '../domain/human.ts';
 import { IconBtn, T, tick } from './kit';
 import { SPRING } from './motion';
 import { C } from './theme';
 
-type B = { id: string; kind: 'ready' | 'remind'; k: number };
+type B = { id: string; kind: 'ready' | 'remind' | 'light'; k: number };
 const QUIET = ['/compose', '/decide', '/write', '/reflect'];
 
 /**
@@ -42,6 +43,9 @@ export function BannerHost() {
         setApp(x => ({ ...x, notified: [...x.notified, readyNew.id] }));
         setB({ id: readyNew.id, kind: 'ready', k: Date.now() }); return;
       }
+      // v3: lights reach you once, the morning after, with "Biri, seni anladı."
+      const lit = !fired.length && list.find(u => receivedLights(u, t).length && !a.notified.includes('l_' + u.id));
+      if (lit) { setApp(x => ({ ...x, notified: [...x.notified, 'l_' + lit.id] })); setB({ id: lit.id, kind: 'light', k: Date.now() }); return; }
       if (fired.length) setB({ id: fired[fired.length - 1].id, kind: 'remind', k: Date.now() });
     };
     check();
@@ -73,10 +77,10 @@ function Banner({ b, onClose }: { b: B; onClose(): void }) {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T style={{ fontSize: 14, fontWeight: '600' }}>unsaid</T>
-        <T style={{ fontSize: 14 }}>{ready ? 'Bir Unsaid’in açılmaya hazır.' : 'Dönmek istediğin bir Unsaid var.'}</T>
+        <T style={{ fontSize: 14 }}>{ready ? 'Bir Unsaid’in açılmaya hazır.' : b.kind === 'light' ? 'Biri, seni anladı.' : 'Dönmek istediğin bir Unsaid var.'}</T>
       </View>
-      <Pressable accessibilityRole="button" onPress={() => { tick(); onClose(); router.push({ pathname: '/unsaid/[id]', params: { id: b.id } }); }} style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
-        <T style={{ fontSize: 15, fontWeight: '600' }}>{ready ? 'Aç' : 'Göster'}</T>
+      <Pressable accessibilityRole="button" onPress={() => { tick(); onClose(); if (b.kind === 'light') router.push({ pathname: '/felt', params: { tab: 'in' } }); else router.push({ pathname: '/unsaid/[id]', params: { id: b.id } }); }} style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
+        <T style={{ fontSize: 15, fontWeight: '600' }}>{ready ? 'Aç' : b.kind === 'light' ? 'Gör' : 'Göster'}</T>
       </Pressable>
       <IconBtn name="close" label="Kapat" onPress={hide} />
     </Animated.View>

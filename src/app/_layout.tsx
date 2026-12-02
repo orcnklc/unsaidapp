@@ -44,6 +44,9 @@ export default function RootLayout() {
                 <Stack.Screen name="write/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="reflect/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="search" />
+                <Stack.Screen name="public/[id]" options={{ animation: 'none' }} />
+                <Stack.Screen name="felt" />
+                <Stack.Screen name="travel" />
                 <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
               </Stack>
             ) : <View style={{ flex: 1 }} />}

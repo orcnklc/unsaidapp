@@ -32,7 +32,7 @@ export default function Reflect() {
     <Animated.View style={[{ flex: 1, paddingTop: insets.top }, st]}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
         <IconBtn name="back" label="Geri" onPress={() => router.back()} />
-        <View style={{ flex: 1, alignItems: 'center' }}><Chip icon="pen" label="Not" /></View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Chip center icon="pen" label="Not" /></View>
         <View style={{ width: 40 }} />
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

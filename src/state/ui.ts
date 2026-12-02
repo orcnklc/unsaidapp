@@ -11,8 +11,10 @@ export type UIState = {
   dec: { id: string; pub: boolean } | null;
   /** you opened the lock (Face ID) since the app last came to the front */
   unlocked: boolean;
+  /** Zaman yolculuğu: looking at a past month's sky */
+  past: { key: string; label: string } | null;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null };
 const subs = new Set<() => void>();
 
 export const ui = {

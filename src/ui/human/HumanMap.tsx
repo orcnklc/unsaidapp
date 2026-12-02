@@ -1,0 +1,247 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue,
+} from 'react-native-reanimated';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GLOW, REGIONS, REGION_C, REGION_HUE, REGION_NAME, thoughtHue, type Thought } from '../../domain/human.ts';
+import { hash } from '../../domain/rules.ts';
+import { Icon } from '../Icon';
+import { T } from '../kit';
+import { CAM, EASE, SPRING } from '../motion';
+import { Pearl } from '../Pearl';
+import { useSky } from '../sky/SkyContext';
+import { C, HUES } from '../theme';
+import { feel } from '../feel';
+
+export const HZMIN = 0.16, HZMAX = 1.8;
+export type HCam = { x: number; y: number; z: number };
+export type Placed = { h: Thought; x: number; y: number; region: string };
+export type MapRef = {
+  fly(region: string): void;
+  zoom(d: 'in' | 'out' | 'fit'): void;
+  focus(x: number, y: number): void;
+  /** where a thought sits on screen right now (for effects) */
+  screenOf(x: number, y: number): { x: number; y: number };
+};
+
+type Props = {
+  placed: Placed[];
+  regions: { key: string; label: string; empty: boolean }[];
+  past: boolean;
+  start: HCam | null;
+  reading: string | null;
+  arrived: Set<string>;
+  glow(h: Thought): number;
+  twin(h: Thought): boolean;
+  onOpen(p: Placed): void;
+  onCam(c: HCam): void;
+  onRegion(r: string | null): void;
+};
+
+/** v3's sky map: six regions around "Yeni gelenler", each a soft nebula with its anonymous stars. */
+export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, onOpen, onCam, onRegion }, ref) {
+  const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const sky = useSky();
+  const HT = insets.top + 122, HB = 160;
+  const regionZ = useCallback(() => Math.min(0.9, Math.max(0.36, Math.min(W, H - HT - HB) / 820)), [W, H, HT]);
+  const focusCam = useCallback((x: number, y: number, z: number): HCam => ({ z, x: W / 2 - x * z, y: HT + (H - HT - HB) / 2 - y * z }), [W, H, HT]);
+  const init = start ?? focusCam(0, 0, regionZ());
+  const x = useSharedValue(init.x), y = useSharedValue(init.y), z = useSharedValue(init.z);
+
+  const save = useCallback(() => onCam({ x: x.get(), y: y.get(), z: z.get() }), [onCam, x, y, z]);
+  const animateTo = useCallback((c: HCam) => {
+    const t = { duration: reduce ? 0 : 600, easing: CAM };
+    x.set(withTiming(c.x, t)); y.set(withTiming(c.y, t)); z.set(withTiming(c.z, t)); onCam(c);
+  }, [reduce, x, y, z, onCam]);
+  useImperativeHandle(ref, () => ({
+    fly: r => { const c = REGION_C[r]; if (c) animateTo(focusCam(c.x, c.y, regionZ())); },
+    zoom: d => {
+      if (d === 'fit') { animateTo(focusCam(0, 0, Math.min(1, Math.max(HZMIN, Math.min(W, H - HT - HB) / 2350)))); return; }
+      const f = d === 'in' ? 1.4 : 1 / 1.4, cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * f)), px = W / 2, py = H / 2;
+      const wx = (px - x.get()) / cz, wy = (py - y.get()) / cz; animateTo({ z: nz, x: px - wx * nz, y: py - wy * nz });
+    },
+    focus: (fx, fy) => { const zz = Math.max(z.get(), 0.75); animateTo({ z: zz, x: W / 2 - fx * zz, y: H * 0.26 - fy * zz }); },
+    screenOf: (wx, wy) => ({ x: x.get() + wx * z.get(), y: y.get() + wy * z.get() }),
+  }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z]);
+
+  // the sky behind follows: a warm galaxy for a past month, the human galaxy otherwise
+  useAnimatedReaction(() => [x.get(), y.get(), z.get()] as const, ([cx, cy, cz]) => {
+    sky.cam.set({ x: cx * 0.4, y: cy * 0.4, z: cz });
+    sky.galaxy.set({ kind: past ? 'past' : 'human', x: cx, y: cy, z: cz, a: 1 });
+  }, [past]);
+
+  /* where am I? entering a region tints the sky and says its name once */
+  const [reg, setReg] = useState<string | null>(null);
+  const regRef = useRef<string | null>(null);
+  const sense = useCallback((cx: number, cy: number, cz: number) => {
+    const wx = (W / 2 - cx) / cz, wy = (HT + (H - HT - HB) / 2 - cy) / cz;
+    let best: string | null = null, bd = Infinity;
+    for (const k in REGION_C) { const c = REGION_C[k], d = Math.hypot(c.x - wx, c.y - wy); if (d < bd) { bd = d; best = k; } }
+    const cur = regRef.current, far = cz < 0.3;
+    let next = cur;
+    if (cur && (far || Math.hypot(REGION_C[cur].x - wx, REGION_C[cur].y - wy) > 520)) next = null;
+    if (!far && bd < 360) next = best;
+    if (next === cur) return;
+    regRef.current = next; setReg(next); onRegion(next);
+    if (next) feel('tick');
+  }, [W, H, HT, onRegion]);
+  useAnimatedReaction(() => [x.get(), y.get(), z.get()] as const, ([cx, cy, cz], prev) => {
+    if (!prev || Math.abs(cx - prev[0]) + Math.abs(cy - prev[1]) > 2 || Math.abs(cz - prev[2]) > 0.01) runOnJS(sense)(cx, cy, cz);
+  });
+  useEffect(() => { sense(x.get(), y.get(), z.get()); }, [sense, x, y, z]);
+
+  /* gestures: drag to travel, pinch to zoom */
+  const pan = usePanGesture({
+    minDistance: 7,
+    onUpdate: e => { 'worklet'; x.set(x.get() + e.changeX); y.set(y.get() + e.changeY); },
+    onDeactivate: () => { 'worklet'; runOnJS(save)(); },
+  });
+  const pinch = usePinchGesture({
+    onUpdate: e => {
+      'worklet';
+      const sc = e.scaleChange > 0 ? e.scaleChange : 1;
+      const cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * sc)), f = nz / cz;
+      x.set(e.focalX - (e.focalX - x.get()) * f); y.set(e.focalY - (e.focalY - y.get()) * f); z.set(nz);
+    },
+    onDeactivate: () => { 'worklet'; runOnJS(save)(); },
+  });
+  const gesture = useSimultaneousGestures(pan, pinch);
+  const world = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: z.get() }] }));
+
+  const all = useMemo(() => [['yeni', ''], ...REGIONS], []);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Tint region={reg} />
+      <GestureDetector gesture={gesture}>
+        <View style={StyleSheet.absoluteFill} accessibilityLabel="Gökyüzü haritası. Sürükleyerek gez, iki parmakla yakınlaştır.">
+          <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
+            {all.map(([k]) => <Nebula key={k} k={k} on={reg === k} />)}
+            {regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
+            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} onOpen={onOpen} />)}
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      <RegionTitle region={reg} />
+    </View>
+  );
+});
+
+/** a region's soft cloud of colour; it wakes up when you are inside */
+function Nebula({ k, on }: { k: string; on: boolean }) {
+  const c = REGION_C[k], hue = HUES[REGION_HUE[k]];
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withTiming(on ? 1 : 0, { duration: 1000, easing: EASE })); }, [on, p]);
+  const st = useAnimatedStyle(() => ({ opacity: 0.5 + 0.5 * p.get(), transform: [{ scale: 1 + 0.18 * p.get() }] }));
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x - 410, top: c.y - 410, width: 820, height: 820 }, st]}>
+      <Svg width={820} height={820}>
+        <Defs><RadialGradient id={`neb${k}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={hue.a} stopOpacity={0.16} /><Stop offset="1" stopColor={hue.a} stopOpacity={0} /></RadialGradient></Defs>
+        <Rect width={820} height={820} fill={`url(#neb${k})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** region names float above each region and stay readable at every zoom */
+function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean }; z: SharedValue<number> }) {
+  const c = REGION_C[r.key];
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -150 }, { scale: Math.max(13, Math.min(64, 11 / z.get())) / 13 }] }));
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - 360 - 10, width: 300, alignItems: 'center', transformOrigin: 'center' }, st]}>
+        <T style={{ fontSize: 13, fontWeight: '300', letterSpacing: 1.6, color: C.ink3 }}>{r.label.toLocaleUpperCase('tr-TR')}</T>
+      </Animated.View>
+      {r.empty && <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 12, top: c.y - 12, opacity: 0.4 }}><Icon name="check" size={24} color={C.ink3} /></View>}
+    </>
+  );
+}
+
+/** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
+function Star({ p, reading, arrive, glow, twin, onOpen }: { p: Placed; reading: boolean; arrive: boolean; glow: number; twin: boolean; onOpen(p: Placed): void }) {
+  const reduce = useReducedMotion();
+  const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
+  const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    const d = (3.8 + (hh % 30) / 10) * 1000, e = Easing.inOut(Easing.sin), ph = ((hh % 40) / 10 * 1000 % d) / d;
+    bob.set(ph); bob.set(withSequence(withTiming(1, { duration: d * (1 - ph), easing: e }), withRepeat(withTiming(0, { duration: d, easing: e }), -1, true)));
+    g.set(withRepeat(withTiming(1, { duration: 2300, easing: e }), -1, true));
+    orb.set(withRepeat(withTiming(1, { duration: 6000, easing: Easing.linear }), -1, false));
+  }, [reduce, hh, bob, g, orb]);
+  useEffect(() => { if (arrive && !reduce) { a.set(0); a.set(withDelay(200, withTiming(1, { duration: 1000, easing: SPRING }))); } }, [arrive, reduce, a]);
+  useEffect(() => { ring.set(reading ? withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) }), -1, true) : 0); }, [reading, ring]);
+  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get() * 1.4), transform: [{ translateY: -3 + bob.get() * 6 + (1 - a.get()) * 30 }, { scale: 0.2 + 0.8 * a.get() }] }));
+  const halo = useAnimatedStyle(() => ({ opacity: GLOW[glow] * (0.85 + 0.15 * g.get()), transform: [{ scale: 0.96 + 0.08 * g.get() }] }));
+  const rs = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * ring.get() }] }));
+  const os = useAnimatedStyle(() => ({ transform: [{ rotate: `${orb.get() * 360}deg` }] }));
+  const hs = s * 2.24;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={p.h.mine ? 'Senin bıraktığın Unsaid' : p.region === 'yeni' ? 'Yeni bir Unsaid' : 'Anonim bir Unsaid'} onPress={() => onOpen(p)}
+      style={{ position: 'absolute', left: p.x - Math.max(44, s) / 2, top: p.y - Math.max(44, s) / 2, width: Math.max(44, s), height: Math.max(44, s), alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, float]}>
+        {glow > 0 && (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: hs, height: hs }, halo]}>
+            <Svg width={hs} height={hs}>
+              <Defs><RadialGradient id={`ha${p.h.id}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFECC8" stopOpacity={0.7} /><Stop offset="0.55" stopColor="#FFD696" stopOpacity={0.18} /><Stop offset="1" stopColor="#FFD696" stopOpacity={0} /></RadialGradient></Defs>
+              <Rect width={hs} height={hs} fill={`url(#ha${p.h.id})`} />
+            </Svg>
+          </Animated.View>
+        )}
+        {twin && !p.h.mine && (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 36, height: s + 36 }, os]}>
+            <View style={{ position: 'absolute', left: (s + 36) / 2 - 2.5, top: -2.5, width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.9, shadowRadius: 6 }} />
+          </Animated.View>
+        )}
+        <Pearl hue={thoughtHue(p.h.id)} size={s} still />
+        {p.h.mine && <View pointerEvents="none" style={{ position: 'absolute', width: s + 14, height: s + 14, borderRadius: s, borderWidth: 1.6, borderColor: C.ink2 }} />}
+        {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', shadowColor: '#C8BEFF', shadowOpacity: 0.35, shadowRadius: 9 }, rs]} />}
+      </Animated.View>
+      {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
+    </Pressable>
+  );
+}
+
+/** the edges of the sky take on the region's colour */
+function Tint({ region }: { region: string | null }) {
+  // keep the last region's colour while the tint fades out
+  const [hue, setHue] = useState(region);
+  if (region && region !== hue) setHue(region);
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withTiming(region ? 1 : 0, { duration: 1100, easing: EASE })); }, [region, p]);
+  const st = useAnimatedStyle(() => ({ opacity: p.get() }));
+  const h = HUES[REGION_HUE[hue ?? 'yeni']];
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, st]}>
+      <Svg width="100%" height="100%">
+        <Defs><RadialGradient id="rtint" cx="0.5" cy="0.55" r="0.7" gradientTransform="translate(0.5 0.55) scale(1.714 1) translate(-0.5 -0.55)"><Stop offset="0.35" stopColor={h.a} stopOpacity={0} /><Stop offset="1" stopColor={h.a} stopOpacity={0.3} /></RadialGradient></Defs>
+        <Rect width="100%" height="100%" fill="url(#rtint)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** the region's name appears once as you enter, wide-spaced and glowing, then fades */
+function RegionTitle({ region }: { region: string | null }) {
+  const [label, setLabel] = useState<string | null>(null);
+  if (region && REGION_NAME[region] !== label) setLabel(REGION_NAME[region]);
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (!region) { p.set(withTiming(0, { duration: 300 })); return; }
+    p.set(0); p.set(withTiming(1, { duration: 2600, easing: Easing.linear }));
+  }, [region, p]);
+  const st = useAnimatedStyle(() => {
+    const k = p.get(); const inn = Math.min(1, k / 0.18);
+    const op = k < 0.18 ? inn : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+    return { opacity: op, transform: [{ translateY: k < 0.18 ? 8 * (1 - inn) : -4 * Math.max(0, (k - 0.7) / 0.3) }], letterSpacing: 3.84 + (1 - inn) * 2 };
+  });
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 182, alignItems: 'center' }}>
+      <Animated.Text style={[{ fontFamily: 'Manrope_300Light', fontSize: 12, color: 'rgba(255,255,255,0.85)', textShadowColor: 'rgba(190,180,255,0.6)', textShadowRadius: 18 }, st]}>{(label ?? '').toLocaleUpperCase('tr-TR')}</Animated.Text>
+    </View>
+  );
+}

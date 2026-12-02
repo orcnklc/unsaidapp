@@ -44,7 +44,7 @@ export function DrawScreen({ initial, onCancel, onDone }: { initial?: Stroke[]; 
     <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { zIndex: 80, backgroundColor: C.bg, paddingTop: insets.top }]}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
         <IconBtn name="close" label="Çizimden çık" onPress={onCancel} />
-        <View style={{ flex: 1, alignItems: 'center' }}><Chip icon="pen" label="Çizim" /></View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Chip center icon="pen" label="Çizim" /></View>
         <Pressable accessibilityRole="button" onPress={() => { tick(); onDone(strokes, box.w && box.h ? box.w / box.h : 1); }} style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}>
           <T style={{ fontSize: 16, fontWeight: '600' }}>Bitti</T>
         </Pressable>

@@ -1,17 +1,328 @@
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Muted, Star, Title } from '../../ui/kit';
-import { useNoGalaxy } from '../../ui/sky/SkyContext';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../../state/store';
+import { ui, useUI } from '../../state/ui';
+import {
+  REGIONS, THEME_LABEL, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  POOL_BY_ID,
+} from '../../domain/human.ts';
+import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
+import { fmtD } from '../../domain/format.ts';
+import { useFeedback } from '../../ui/feedback';
+import { useFX } from '../../ui/fx';
+import { feel } from '../../ui/feel';
+import { Icon } from '../../ui/Icon';
+import type { IconName } from '../../ui/iconPaths';
+import { Btn, IconBtn, Opt, T, tick } from '../../ui/kit';
+import { Pearl } from '../../ui/Pearl';
+import { Sheet, SheetHead } from '../../ui/Sheet';
+import { HumanMap, type HCam, type MapRef, type Placed } from '../../ui/human/HumanMap';
+import { ThoughtCard } from '../../ui/human/ThoughtCard';
+import { C } from '../../ui/theme';
 
+/** Gökyüzü: other people's Unsaids as a sky of anonymous lights. No profiles, no numbers. */
 export default function Gokyuzu() {
-  useNoGalaxy();
+  const { items, app, setApp, update, now } = useStore();
+  const { toast } = useFeedback();
+  const fx = useFX();
+  const reduce = useReducedMotion();
+  const insets = useSafeAreaInsets();
+  const { width: W, height: H } = useWindowDimensions();
+  const { past } = useUI();
+  const map = useRef<MapRef>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const [enter, setEnter] = useState<'up' | 'right'>('up');
+  const [pick, setPick] = useState(false);
+  const [arrived, setArrived] = useState<Set<string>>(new Set());
+  const [pastRead, setPastRead] = useState<Set<string>>(new Set());
+  const [region, setRegion] = useState<string | null>(null);
+  const [pill, setPill] = useState(false);
+  const [sheet, setSheet] = useState<null | 'intro' | 'release' | { report: string }>(null);
+  const [streaks, setStreaks] = useState<{ k: number; x: number; y: number }[]>([]);
+  const [start, setStart] = useState<HCam | null>(app.human.cam);
+  const [mapKey, setMapKey] = useState(0);
+  const H0 = app.human;
+
+  /* ---------- entering: new arrivals, start where something new waits, the intro once ---------- */
+  const latest = useRef(app.human);
+  useEffect(() => { latest.current = app.human; }, [app.human]);
+  useFocusEffect(useCallback(() => {
+    if (past) return;
+    const cur = latest.current; // always the newest state, never the one from the first visit
+    const e = humanEnter(cur, now());
+    setApp(a => ({ ...a, human: humanEnter(a.human, now()).H }));
+    if (e.fresh || !cur.cam) { setStart(null); setMapKey(k => k + 1); }
+    setPill(e.fresh);
+    if (!cur.introSeen) { const t = setTimeout(() => setSheet('intro'), reduce ? 50 : 900); return () => clearTimeout(t); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [past]));
+  useEffect(() => { if (!pill) return; const t = setTimeout(() => setPill(false), 5200); return () => clearTimeout(t); }, [pill]);
+
+  /* ---------- stable slots ---------- */
+  const filled = useMemo(() => fillSlots(H0, reading), [H0, reading]);
+  useEffect(() => {
+    if (past) return;
+    if (JSON.stringify(filled.H.slots) !== JSON.stringify(H0.slots)) {
+      setApp(a => ({ ...a, human: { ...a.human, slots: filled.H.slots } }));
+    }
+  }, [filled, H0.slots, setApp, past]);
+
+  // stars that just drifted into an empty slot animate in (with the ones comets brought)
+  const arrivedAll = useMemo(() => new Set([...arrived, ...filled.arrived]), [arrived, filled.arrived]);
+  const pool = useMemo(() => humanPool(app, items), [app, items]);
+  const placed: Placed[] = useMemo(() => {
+    const out: Placed[] = [];
+    if (past) {
+      const pk = pastPick(past.key);
+      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (pk[k] || []).forEach((id, i) => { if (!pastRead.has(id) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+      return out;
+    }
+    for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (filled.H.slots[k] || []).forEach((id, i) => { if (id && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+    pool.filter(h => h.mine).forEach((h, i) => { const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' }); });
+    return out;
+  }, [past, pastRead, filled.H.slots, pool]);
+  const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni gelenler'] as [string, string], ...REGIONS].map(([key, label]) => ({
+    key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean),
+  })), [past, filled.H.slots]);
+
+  /* ---------- comets: now and then a new Unsaid is born in "Yeni gelenler" ---------- */
+  const comet = useCallback(() => {
+    if (past || reading || sheet) return;
+    const r = receiveNew(app.human, 1); const h = r.added[0]; if (!h) return;
+    setApp(a => ({ ...a, human: { ...a.human, newIds: [...a.human.newIds, h.id] } }));
+    feel('comet');
+    setTimeout(() => {
+      const i = fillSlots({ ...app.human, newIds: [...app.human.newIds, h.id] }, reading).H.slots.yeni.indexOf(h.id);
+      if (i < 0) return;
+      const sp = slotPos('yeni', i), s = map.current?.screenOf(sp.x, sp.y);
+      if (s && s.x > 0 && s.x < W && s.y > insets.top + 90 && s.y < H - 150) { fx.burst('sparkle', s.x, s.y, { n: 26 }); setArrived(a => new Set([...a, h.id])); }
+      else setPill(true);
+    }, 60);
+  }, [past, reading, sheet, app.human, setApp, fx, W, H, insets.top]);
+  const shoot = useCallback((x?: number, y?: number) => {
+    if (reduce) return;
+    setStreaks(l => [...l, { k: Date.now() + Math.random(), x: x ?? W * (0.15 + Math.random() * 0.7), y: y ?? H * (0.15 + Math.random() * 0.35) }]);
+  }, [reduce, W, H]);
+  useFocusEffect(useCallback(() => {
+    if (reduce) return;
+    const a = setTimeout(comet, 3500), b = setTimeout(() => shoot(), 9000);
+    const c = setInterval(comet, 22000), d = setInterval(() => shoot(), 26000);
+    return () => { clearTimeout(a); clearTimeout(b); clearInterval(c); clearInterval(d); };
+  }, [reduce, comet, shoot]));
+
+  /* ---------- reading ---------- */
+  const reader = reading ? findThought(reading, app, items) : undefined;
+  const placedOf = (id: string) => placed.find(p => p.h.id === id);
+  const markSeen = (id: string) => {
+    if (past) { setPastRead(s => new Set([...s, id])); return; }
+    if (id.startsWith('me_')) return;
+    setApp(a => (a.human.seen.includes(id) ? a : { ...a, human: { ...a.human, seen: [...a.human.seen, id] } }));
+  };
+  const openThought = (p: Placed) => {
+    setPick(false); setEnter('up'); setReading(p.h.id); markSeen(p.h.id); feel('pop');
+    map.current?.focus(p.x, p.y);
+  };
+  const leaveFrom = (id: string | null) => {
+    const p = id && placedOf(id); if (!p || p.h.mine) return;
+    const s = map.current?.screenOf(p.x, p.y); if (s) shoot(s.x, s.y);
+  };
+  const close = () => { leaveFrom(reading); setReading(null); setPick(false); };
+  const next = () => {
+    const cur = reading ? placedOf(reading) : undefined; const cx = cur?.x ?? 0, cy = cur?.y ?? 0;
+    let best: Placed | null = null, bd = Infinity;
+    for (const p of placed) {
+      const id = p.h.id;
+      if (id === reading || p.h.mine || (past ? pastRead.has(id) : app.human.seen.includes(id))) continue;
+      const d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) { close(); toast('Hepsini okudun'); return; }
+    leaveFrom(reading); markSeen(best.h.id); feel('whoosh');
+    map.current?.focus(best.x, best.y);
+    const nx = best.h.id;
+    setTimeout(() => { setPick(false); setEnter('right'); setReading(nx); }, 300);
+  };
+  const light = (k: string) => {
+    if (!reading) return;
+    const first = !myLight(app, reading);
+    setApp(a => ({ ...a, human: { ...a.human, lights: { ...a.human.lights, [reading]: k }, felt: a.human.felt.includes(reading) ? a.human.felt : [...a.human.felt, reading] } }));
+    setPick(first && k === 'anliyorum');
+    feel('light');
+    const p = placedOf(reading); const s = p && map.current?.screenOf(p.x, p.y); if (s) fx.burst('sparkle', s.x, s.y, { n: 24 });
+  };
+  const unlight = () => {
+    if (!reading) return;
+    setApp(a => { const lights = { ...a.human.lights }; delete lights[reading]; return { ...a, human: { ...a.human, lights, felt: a.human.felt.filter(x => x !== reading) } }; });
+    setPick(false);
+  };
+  const random = () => {
+    const pool2 = placed.filter(p => !p.h.mine && !(past ? pastRead.has(p.h.id) : app.human.seen.includes(p.h.id)));
+    if (!pool2.length) { toast('Okunmamış Unsaid kalmadı.'); return; }
+    const p = pool2[Math.floor(Math.random() * pool2.length)];
+    map.current?.focus(p.x, p.y); tick();
+    setTimeout(() => openThought(p), reduce ? 0 : 520);
+  };
+
+  const mineEntry = reader?.mine ? items.find(e => e.id === reader.eid) : undefined;
+  const releasable = items.filter(e => e.state === 'kept' && textOf(e) && !(e.public && ['pending', 'published'].includes(e.public.state)));
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', padding: 20 }} edges={['top']}>
-      <Title>Gökyüzü</Title>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <Star size={8} glow={22} />
-        <Muted>Gökyüzü kapalı betada açılacak.</Muted>
+    <View style={{ flex: 1 }}>
+      <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
+        glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)}
+        onOpen={openThought} onCam={c => { if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion} />
+      {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
+
+      {/* top: title, three doors, the regions */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+        <LinearGradient pointerEvents="none" colors={['rgba(5,5,9,0.9)', 'rgba(5,5,9,0.9)', 'rgba(5,5,9,0)']} locations={[0, 0.58, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 130 }} />
+        <View style={{ paddingTop: insets.top, minHeight: 56 + insets.top, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {past ? (
+            <View>
+              <T style={{ fontSize: 11.5, letterSpacing: 2.5, color: C.ink3, fontWeight: '600' }}>ZAMAN YOLCULUĞU</T>
+              <T style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>{past.label}</T>
+            </View>
+          ) : <T accessibilityRole="header" style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>Gökyüzü</T>}
+          {past ? (
+            <Pressable accessibilityRole="button" onPress={() => { feel('whoosh'); ui.set({ past: null }); }} style={{ minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="arrow" size={16} /><T style={{ fontSize: 15, fontWeight: '600' }}>Şimdi</T>
+            </Pressable>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <IconBtn name="history" label="Zaman yolculuğu" onPress={() => router.push('/travel')} />
+              <IconBtn name="sun" label="İzlerin" onPress={() => router.push('/felt')} />
+              <IconBtn name="shield" label="Gökyüzü nasıl çalışır" onPress={() => setSheet('intro')} />
+            </View>
+          )}
+        </View>
+        {!past && <Themes current={region} onPick={k => { tick(); map.current?.fly(k); }} />}
       </View>
-    </SafeAreaView>
+
+      {pill && !past && (
+        <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={{ position: 'absolute', top: insets.top + 128, alignSelf: 'center', zIndex: 7 }}>
+          <Pressable accessibilityRole="button" onPress={() => { tick(); setPill(false); map.current?.fly('yeni'); }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(16,16,24,0.85)', borderWidth: 1, borderColor: C.hair }}>
+            <Icon name="sun" size={14} /><T style={{ fontSize: 12, fontWeight: '600' }}>Yeni</T>
+          </Pressable>
+        </Animated.View>
+      )}
+
+      <View style={{ position: 'absolute', zIndex: 10, right: 14, bottom: 160, borderRadius: 14, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair, overflow: 'hidden' }}>
+        {([['in', 'plus', 'Yakınlaştır'], ['out', 'minus', 'Uzaklaştır'], ['fit', 'fit', 'Bütün haritayı gör']] as const).map(([d, ic, label], i) => (
+          <Pressable key={d} accessibilityRole="button" accessibilityLabel={label} onPress={() => { tick(); map.current?.zoom(d); }}
+            style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: C.hair, backgroundColor: pressed ? C.fill1 : 'transparent' })}>
+            <Icon name={ic} size={18} />
+          </Pressable>
+        ))}
+      </View>
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 90 + Math.max(0, insets.bottom - 14), flexDirection: 'row', gap: 10, zIndex: 6 }}>
+        <Btn title="Rastgele aç" icon="echo" onPress={random} style={{ flex: 1, paddingHorizontal: 12 }} />
+        {past
+          ? <Btn title="Başka zaman" icon="history" kind="secondary" onPress={() => router.push('/travel')} style={{ flex: 1, paddingHorizontal: 12, backgroundColor: 'rgba(16,16,24,0.85)' }} />
+          : <Btn title="Gökyüzüne bırak" icon="up" kind="secondary" onPress={() => setSheet('release')} style={{ flex: 1, paddingHorizontal: 12, backgroundColor: 'rgba(16,16,24,0.85)' }} />}
+      </View>
+
+      {reader && (
+        <ThoughtCard key={reader.id} h={reader} enter={enter} lit={myLight(app, reader.id)} pickOpen={pick} twinId={twinOf(items, reader.id)?.id ?? null}
+          glow={past ? 0 : glowOf(reader, app, items, now())} sealedMine={!!mineEntry && isSealed(mineEntry)}
+          received={reader.mine ? receivedLights(mineEntry, now()) : []} notes={mineEntry ? receivedNotes(mineEntry, app, now()) : []}
+          canNext={!reader.mine}
+          onClose={close} onNext={next} onLight={light} onTogglePick={() => { tick(); setPick(o => !o); }} onUnlight={unlight}
+          onEcho={() => { feel('pop'); const id = reader.id; setReading(null); setTimeout(() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'echo', h: id } }), reduce ? 0 : 300); }}
+          onOpenTwin={() => { const t = twinOf(items, reader.id); if (t) router.push({ pathname: '/unsaid/[id]', params: { id: t.id } }); }}
+          onReport={() => setSheet({ report: reader.id })}
+          onOpenMine={() => { if (reader.eid) router.push({ pathname: '/unsaid/[id]', params: { id: reader.eid } }); }}
+          onWithdraw={() => { if (mineEntry) { update(setPublicState(mineEntry, 'withdrawn', now())); setReading(null); toast('Geri çekildi.'); } }}
+          onHideNote={nid => { setApp(a => ({ ...a, hiddenNotes: [...a.hiddenNotes, nid] })); toast('Gizlendi.'); }} />
+      )}
+
+      {sheet === 'intro' && (
+        <Sheet onClose={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} label="Gökyüzü tanıtımı">
+          <SheetHead title="Gökyüzü" onClose={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} />
+          <View style={{ gap: 16, marginBottom: 18 }}>
+            <Feat icon="user" title="Profil yok" /><Feat icon="sun" title="Sayı yok" /><Feat icon="flag" title="Güvenlik" /><Feat icon="info" title="Demo" />
+          </View>
+          <Btn title="Anladım" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} />
+        </Sheet>
+      )}
+      {sheet === 'release' && (
+        <Sheet onClose={() => setSheet(null)} label="Hangisini bırakacaksın?">
+          <SheetHead title="Hangisi?" onClose={() => setSheet(null)} />
+          {releasable.length ? releasable.map((e, i) => (
+            <Pressable key={e.id} accessibilityRole="button" onPress={() => { tick(); setSheet(null); router.push({ pathname: '/public/[id]', params: { id: e.id } }); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, borderBottomWidth: i === releasable.length - 1 ? 0 : 1, borderBottomColor: C.hair, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <Pearl hue={e.hue} size={40} still />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>{entryLabel(e)}</T>
+                <T style={{ fontSize: 13, color: C.ink2 }}>{fmtD(e.createdAt)}</T>
+              </View>
+              <Icon name="chev" size={14} color={C.ink3} />
+            </Pressable>
+          )) : <T style={{ color: C.ink3, paddingVertical: 12 }}>Henüz yok.</T>}
+        </Sheet>
+      )}
+      {sheet && typeof sheet === 'object' && (
+        <Sheet onClose={() => setSheet(null)} label="Bildir">
+          <SheetHead title="Bildir" onClose={() => setSheet(null)} />
+          {([['flag', 'Zarar verici ya da tehlikeli', false], ['flag', 'Taciz ya da nefret içeriyor', false], ['shield', 'Kişisel bilgi içeriyor', false], ['eyeoff', 'Sadece gizle', true]] as [IconName, string, boolean][]).map(([ic, t, hide], i) => (
+            <Opt key={t} icon={ic} title={t} last={i === 3} onPress={() => {
+              const id = sheet.report; setReading(null); setSheet(null);
+              setApp(a => ({ ...a, human: { ...a.human, hidden: [...a.human.hidden, id] } }));
+              toast(hide ? 'Gizlendi. Bunu bir daha görmeyeceksin.' : 'Bildirildi (demo). Bunu bir daha görmeyeceksin.');
+            }} />
+          ))}
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+function Feat({ icon, title }: { icon: IconName; title: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+      <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.fill1, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={18} /></View>
+      <T style={{ fontSize: 18, fontWeight: '600', letterSpacing: -0.27 }}>{title}</T>
+    </View>
+  );
+}
+
+/** Yeni + the six regions; the one you are in is lit */
+function Themes({ current, onPick }: { current: string | null; onPick(k: string): void }) {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const xs = useRef<Record<string, number>>({});
+  useEffect(() => { if (current && xs.current[current] !== undefined) ref.current?.scrollTo({ x: Math.max(0, xs.current[current] - 120), animated: true }); }, [current]);
+  return (
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 }} accessibilityLabel="Bölgeler">
+      {[['yeni', 'Yeni'] as [string, string], ...REGIONS.map(([k]) => [k, THEME_LABEL[k]] as [string, string])].map(([k, l]) => {
+        const on = current === k;
+        return (
+          <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onLayout={e => { xs.current[k] = e.nativeEvent.layout.x; }} onPress={() => onPick(k)}
+            style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 9, justifyContent: 'center', backgroundColor: on ? 'rgba(255,255,255,0.14)' : C.fill1 }}>
+            <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{l}</T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** something leaving: a read Unsaid goes as a shooting star */
+function Streak({ x, y, onDone }: { x: number; y: number; onDone(): void }) {
+  const p = useSharedValue(0);
+  const [ang] = useState(() => { const a = 18 + Math.random() * 22; return Math.random() < 0.5 ? a : 180 - a; });
+  const [len] = useState(() => 140 + Math.random() * 120);
+  useEffect(() => { p.set(withTiming(1, { duration: 1200 })); const t = setTimeout(onDone, 1300); return () => clearTimeout(t); }, [p, onDone]);
+  const st = useAnimatedStyle(() => {
+    const k = p.get(); const grow = Math.min(1, k / 0.35), fly = Math.max(0, (k - 0.35) / 0.65);
+    return { opacity: 1 - fly, transform: [{ rotate: `${ang}deg` }, { translateX: fly * 260 }, { scaleX: k < 0.35 ? grow : 1 - 0.8 * fly }] };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x, top: y - 0.8, width: len, height: 1.6, transformOrigin: 'left', zIndex: 4 }, st]}>
+      <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={['rgba(255,255,255,0.95)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']} locations={[0, 0.3, 1]} style={{ flex: 1, borderRadius: 2 }} />
+    </Animated.View>
   );
 }

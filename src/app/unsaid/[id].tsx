@@ -21,6 +21,8 @@ import { EASE, SPRING } from '../../ui/motion';
 import { feel } from '../../ui/feel';
 import { Pearl } from '../../ui/Pearl';
 import { BlocksView } from '../../ui/media/Blocks';
+import { LIGHT_LABEL, findThought, receivedLights, receivedNotes } from '../../domain/human.ts';
+import { LightChip, NoteRow } from '../../ui/human/ThoughtCard';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { DeleteSheet } from '../../ui/sheets/DeleteSheet';
 import { RemindSheet } from '../../ui/sheets/RemindSheet';
@@ -35,7 +37,7 @@ type SheetName = null | 'menu' | 'seal' | 'remind' | 'del' | { reflDel: string }
 export default function Detail() {
   useNoGalaxy();
   const { id, via, seal: sealParam } = useLocalSearchParams<{ id: string; via?: string; seal?: '1d' | '7d' | '30d' }>();
-  const { get, update, updateMany, remove, app, setApp, now: clock } = useStore();
+  const { get, update, updateMany, remove, app, setApp, items, now: clock } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
   const insets = useSafeAreaInsets();
@@ -156,7 +158,8 @@ export default function Detail() {
               <Reveal on={anim === 'reveal'}>
                 {blocks.some(nonEmpty) ? <BlocksView blocks={blocks} /> : <T style={{ color: C.ink2 }}>Bu taslak boş.</T>}
               </Reveal>
-              <StatusCards u={u} now={now} onRemCancel={() => { update(cancelReminder(u, clock())); toast('Hatırlatma kaldırıldı.'); }}
+              <StatusCards u={u} now={now} lights={receivedLights(u, now)} notes={receivedNotes(u, app, now)} echoText={u.echoOf ? findThought(u.echoOf, app, items)?.t : undefined}
+                onHideNote={nid => { setApp(a => ({ ...a, hiddenNotes: [...a.hiddenNotes, nid] })); toast('Gizlendi.'); }} onRemCancel={() => { update(cancelReminder(u, clock())); toast('Hatırlatma kaldırıldı.'); }}
                 onPub={s => { update(setPublicState(u, s, clock())); }} />
               {!draft && <Timeline u={u} onAdd={() => router.push({ pathname: '/reflect/[id]', params: { id: u.id } })} onDel={r => setSheet({ reflDel: r })} />}
             </ScrollView>
@@ -173,7 +176,7 @@ export default function Detail() {
                   <Act icon="edit" label="Düzenle" onPress={edit} />
                   <Act icon="lock" label="Mühürle" onPress={() => setSheet('seal')} />
                   <Act icon="send" label="Gönder" onPress={() => notYet(9, 'Birine gönder')} />
-                  <Act icon="globe" label={u.public && ['pending', 'published'].includes(u.public.state) ? 'Gökyüzünde' : 'Gökyüzü'} onPress={() => notYet(8, 'Gökyüzü')} />
+                  <Act icon="globe" label={u.public && ['pending', 'published'].includes(u.public.state) ? 'Gökyüzünde' : 'Gökyüzü'} onPress={() => (u.public && ['pending', 'published'].includes(u.public.state) ? router.push({ pathname: '/felt', params: { tab: 'in' } }) : router.push({ pathname: '/public/[id]', params: { id: u.id } }))} />
                 </>
               )}
             </View>
@@ -248,10 +251,18 @@ function H3({ icon, children }: { icon: IconName; children: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={icon} size={14} /><T style={{ fontSize: 15, fontWeight: '600' }}>{children}</T></View>;
 }
 
-function StatusCards({ u, now, onRemCancel, onPub }: { u: Unsaid; now: number; onRemCancel(): void; onPub(s: 'published' | 'rejected' | 'withdrawn'): void }) {
+function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, echoText }: { u: Unsaid; now: number; onRemCancel(): void; onPub(s: 'published' | 'rejected' | 'withdrawn'): void; lights: string[]; notes: { id: string; t: string }[]; onHideNote(id: string): void; echoText?: string }) {
   const out: React.ReactNode[] = [];
   if (u.prompt) out.push(<Card key="p"><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="echo" size={14} color={C.ink2} /><T style={{ fontSize: 13, color: C.ink2, flex: 1 }}>{u.prompt}</T></View></Card>);
   if (u.future) out.push(<Card key="f"><H3 icon="clock">Gelecekteki sana yazıldı</H3></Card>);
+  if (u.echoOf) out.push(
+    <View key="e" style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+        <View style={{ width: 20, height: 20, marginTop: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 7 }} /></View>
+        <T style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '500', color: C.ink2 }}>{echoText ?? 'Bende de'}</T>
+      </View>
+      {!!u.note && <Chip icon="send" label="Ona da gösterildi" />}
+    </View>);
   if (u.reminder?.state === 'scheduled') out.push(
     <Card key="r"><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 }}>
       <H3 icon="bell">{`Hatırlatma · ${fmtDT(u.reminder.at)}`}</H3>
@@ -274,6 +285,8 @@ function StatusCards({ u, now, onRemCancel, onPub }: { u: Unsaid; now: number; o
           <H3 icon="globe">Gökyüzünde</H3>
           <Chip tone={p.state === 'published' ? 'sage' : p.state === 'pending' ? 'sand' : 'default'} label={PUB_LABEL[p.state]} />
         </View>
+        {lights.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>}
+        {lights.length > 0 && notes.map(n => <NoteRow key={n.id} t={n.t} onHide={() => onHideNote(n.id)} />)}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           {p.state === 'pending' && <Pick label="Demo: onayla" onPress={() => onPub('published')} />}
           {p.state === 'pending' && <Pick label="Demo: reddet" onPress={() => onPub('rejected')} />}
