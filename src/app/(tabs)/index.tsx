@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import { SPRING } from '../../ui/motion';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -38,7 +40,7 @@ export default function Evren() {
       </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }]} />
-        <T style={{ fontSize: 13, color: C.ink3 }}>{`${items.length} Unsaid`}</T>
+        <Count n={items.length} />
       </View>
     </View>
   );
@@ -86,4 +88,16 @@ export default function Evren() {
       </View>
     </View>
   );
+}
+
+/** "11 Unsaid": when a new one arrives the number gives a small hop, in time with the star's pop */
+function Count({ n }: { n: number }) {
+  const reduce = useReducedMotion();
+  const prev = useRef(n), k = useSharedValue(0);
+  useEffect(() => {
+    if (n > prev.current && !reduce) k.set(withDelay(420, withSequence(withTiming(1, { duration: 160, easing: SPRING }), withTiming(0, { duration: 320, easing: SPRING }))));
+    prev.current = n;
+  }, [n, reduce, k]);
+  const st = useAnimatedStyle(() => ({ opacity: 0.75 + 0.25 * k.get(), transform: [{ scale: 1 + 0.16 * k.get() }] }));
+  return <Animated.View style={[{ transformOrigin: 'right center' }, st]}><T style={{ fontSize: 13, color: C.ink3 }}>{`${n} Unsaid`}</T></Animated.View>;
 }

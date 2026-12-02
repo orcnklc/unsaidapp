@@ -174,7 +174,12 @@ function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; read
     g.set(withRepeat(withTiming(1, { duration: 2300, easing: e }), -1, true));
     orb.set(withRepeat(withTiming(1, { duration: 6000, easing: Easing.linear }), -1, false));
   }, [reduce, hh, bob, g, orb]);
-  useEffect(() => { if (arrive && !reduce) { a.set(0); a.set(withDelay(200, withTiming(1, { duration: 1000, easing: SPRING }))); } }, [arrive, reduce, a]);
+  // a new star pops in where it lands (no drift), with one ring opening out of it
+  useEffect(() => {
+    if (!arrive || reduce) return;
+    a.set(0); a.set(withDelay(200, withTiming(1, { duration: 560, easing: SPRING })));
+    ping.set(0); ping.set(withDelay(380, withTiming(1, { duration: 900, easing: EASE })));
+  }, [arrive, reduce, a, ping]);
   useEffect(() => {
     ring.set(reading && !reduce ? withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) }), -1, true) : 0);
     // a landing ping: the moment you arrive at a star, a ring opens out of it
@@ -184,7 +189,7 @@ function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; read
   useEffect(() => { dm.set(withTiming(dim ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [dim, reduce, dm]);
   const ds = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * dm.get() }));
   const ps = useAnimatedStyle(() => ({ opacity: 0.9 * (1 - ping.get()), transform: [{ scale: 1 + 1.6 * ping.get() }] }));
-  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get() * 1.4), transform: [{ translateY: -3 + bob.get() * 6 + (1 - a.get()) * 30 }, { scale: 0.2 + 0.8 * a.get() }] }));
+  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get() * 3), transform: [{ translateY: -3 + bob.get() * 6 }, { scale: Math.max(0.02, a.get()) }] }));
   const halo = useAnimatedStyle(() => ({ opacity: GLOW[glow] * (0.85 + 0.15 * g.get()), transform: [{ scale: 0.96 + 0.08 * g.get() }] }));
   const rs = useAnimatedStyle(() => ({ opacity: 0.75 + 0.25 * ring.get(), transform: [{ scale: 1 + 0.1 * ring.get() }] }));
   const os = useAnimatedStyle(() => ({ transform: [{ rotate: `${orb.get() * 360}deg` }] }));
@@ -209,7 +214,7 @@ function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; read
         <Pearl hue={thoughtHue(p.h.id)} size={s} still />
         {p.h.mine && <View pointerEvents="none" style={{ position: 'absolute', width: s + 14, height: s + 14, borderRadius: s, borderWidth: 1.6, borderColor: C.ink2 }} />}
         {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 2, borderColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 12 }, rs]} />}
-        {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' }, ps]} />}
+        {(reading || arrive) && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' }, ps]} />}
       </Animated.View>
       {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
     </Pressable>

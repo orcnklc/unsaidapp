@@ -147,7 +147,7 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
 
   const sorted = useMemo(() => [...list].sort((a, b) => a.createdAt - b.createdAt), [list]);
 
-  /* ---------- landing: after a decision you come back zooming out, the new star drops into place ---------- */
+  /* ---------- landing: after a decision you come back zooming out, the new star pops into place ---------- */
   const focused = useIsFocused();
   const { settleId } = useUI();
   const landing = focused && settleId ? list.find(u => u.id === settleId) ?? null : null;
@@ -212,7 +212,8 @@ function LandRing({ x, y, size: s0 }: { x: number; y: number; size: number }) {
     // v3: 420 ms after landing, two rings and a small sparkle
     const e = { duration: 1600, easing: Easing.bezier(0.2, 0.7, 0.3, 1) };
     a.set(withDelay(420, withTiming(1, e))); b.set(withDelay(670, withTiming(1, e)));
-    const t = setTimeout(() => fx.burst('sparkle', x, y, { n: 18 }), 420);
+    // the pop peaks here: sparkle and a small tap you can feel
+    const t = setTimeout(() => { fx.burst('sparkle', x, y, { n: 18 }); void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); }, 420);
     return () => clearTimeout(t);
   }, [a, b, fx, x, y]);
   const ra = useAnimatedStyle(() => ({ opacity: a.get() > 0 ? 1 - a.get() : 0, transform: [{ scale: 0.6 + a.get() * 2.2 }] }));
@@ -228,8 +229,9 @@ function LandRing({ x, y, size: s0 }: { x: number; y: number; size: number }) {
 
 /* ---------- one star ---------- */
 function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; settle: boolean; preview: boolean; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
-  const land = useSharedValue(1);
-  useEffect(() => { if (settle) { land.set(0); land.set(withTiming(1, { duration: 900, easing: SPRING })); } }, [settle, land]);
+  // a new star pops into place (no slide): it starts hidden so it never flashes in before the pop
+  const land = useSharedValue(settle ? 0 : 1);
+  useEffect(() => { if (settle) { land.set(0); land.set(withDelay(260, withTiming(1, { duration: 560, easing: SPRING }))); } }, [settle, land]);
   const reduce = useReducedMotion();
   const size = pearlSize(u), h = hash(u.id);
   const sealed = isSealed(u), ready = sealReady(u, now);
@@ -266,7 +268,7 @@ function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid
       zIndex: lifted.get() > 0 ? 5 : 0,
     };
   });
-  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, land.get() * 1.5), transform: [{ translateY: -3 + bob.get() * 6 - 120 * (1 - land.get()) }, { scale: (1 + lifted.get() * 0.18) * (0.4 + 0.6 * land.get()) }] }));
+  const float = useAnimatedStyle(() => ({ opacity: Math.min(1, land.get() * 3), transform: [{ translateY: -3 + bob.get() * 6 }, { scale: (1 + lifted.get() * 0.18) * Math.max(0.02, land.get()) }] }));
   const label = useAnimatedStyle(() => {
     const zz = z.get(), show = zz > 1.35 || lifted.get() > 0;
     return { opacity: withTiming(show ? 1 : 0, { duration: 400 }), transform: [{ scale: 1 / zz }] };
