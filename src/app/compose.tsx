@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useStore } from '../state/store';
 import { todayPrompt, uid } from '../domain/rules.ts';
@@ -8,7 +8,8 @@ import { C, R } from '../ui/theme';
 /** The writing sheet: only close and Bitti above the text. Where it goes is decided after. */
 export default function Compose() {
   const { createDraft, now } = useStore();
-  const draft = () => createDraft([{ id: uid(), type: 'text', text }]);
+  const { prompt } = useLocalSearchParams<{ prompt?: string }>();
+  const draft = () => createDraft([{ id: uid(), type: 'text', text }], prompt ? { prompt } : {});
   const [text, setText] = useState('');
   const empty = !text.trim();
   const done = () => { if (empty) return; const u = draft(); router.replace(`/decide/${u.id}`); };
@@ -23,7 +24,8 @@ export default function Compose() {
           <Text style={{ color: '#0B0B12', fontWeight: '600', fontSize: 15 }}>Bitti</Text>
         </Pressable>
       </View>
-      <TextInput autoFocus multiline value={text} onChangeText={setText} placeholder={todayPrompt(now())} placeholderTextColor="rgba(255,255,255,0.32)"
+      {!!prompt && <Text style={{ color: C.ink2, fontSize: 15, marginTop: 6 }}>{prompt}</Text>}
+      <TextInput autoFocus multiline value={text} onChangeText={setText} placeholder={prompt ? 'Aklına gelen ilk şey…' : todayPrompt(now())} placeholderTextColor="rgba(255,255,255,0.32)"
         style={{ flex: 1, color: C.ink, fontSize: 21, lineHeight: 29, textAlignVertical: 'top', paddingTop: 12, outlineWidth: 0 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingVertical: 10 }}>
         <Text style={{ color: C.ink3, fontSize: 12 }}>● Yalnızca sen</Text>

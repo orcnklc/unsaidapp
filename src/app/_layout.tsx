@@ -33,6 +33,7 @@ export default function RootLayout() {
                 <Stack.Screen name="compose" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 24, contentStyle: { backgroundColor: C.sheet } }} />
                 <Stack.Screen name="decide/[id]" options={{ animation: 'fade' }} />
                 <Stack.Screen name="unsaid/[id]" />
+                <Stack.Screen name="search" />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
             </ThemeProvider>

@@ -1,67 +1,84 @@
-import { useCallback, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
-import { Pressable, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
-import { isSealed, textOf } from '../../domain/rules.ts';
-import { IconBtn, Seg, Star, T, Void } from '../../ui/kit';
-import { useSky } from '../../ui/sky/SkyContext';
+import { dayKey, todayPrompt } from '../../domain/rules.ts';
+import { seedDemo } from '../../domain/seed.ts';
+import { Board } from '../../ui/board/Board';
+import { EntryList } from '../../ui/EntryList';
+import { Icon } from '../../ui/Icon';
+import { IconBtn, Seg, T, Void, tick } from '../../ui/kit';
 import { C } from '../../ui/theme';
 
-/** Evren: your own galaxy. Header from v3; the pan/zoom board comes in the next step. */
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Yerel saat'; } catch { return 'Yerel saat'; } })();
+
+/** Evren: your own galaxy (board) or the same Unsaids as a list. */
 export default function Evren() {
-  const { items, ready } = useStore();
-  const { width, height } = useWindowDimensions();
-  const { galaxy } = useSky();
-  const [view, setView] = useState<'board' | 'list'>('board');
-  const list = [...items].sort((a, b) => b.createdAt - a.createdAt);
-  const cx = width / 2, cy = height * 0.45;
+  const { items, ready, app, setApp, update, updateMany, now: clock, get } = useStore();
+  const insets = useSafeAreaInsets();
+  const [headH, setHeadH] = useState(insets.top + 98);
+  const now = clock();
+  const view = app.view;
+  const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now);
+  const open = (id: string) => router.push(`/unsaid/${id}`);
+  const seed = () => { const r = seedDemo(app, now, TZ); updateMany(r.list); setApp(() => r.app); };
 
-  // your galaxy glows behind the board only once there is something in it
-  useFocusEffect(useCallback(() => {
-    galaxy.set(items.length && view === 'board' ? { kind: 'me', x: cx, y: cy, z: 0.34, a: 1 } : null);
-    return () => galaxy.set(null);
-  }, [items.length, view, cx, cy, galaxy]));
+  const chrome = (
+    <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
+      <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T style={{ fontSize: 22, fontWeight: '300', letterSpacing: 3.5 }}>unsaid.</T>
+        <IconBtn name="search" label="Ara" onPress={() => router.push('/search')} />
+      </View>
+      <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }]} />
+        <T style={{ fontSize: 13, color: C.ink3 }}>{`${items.length} Unsaid`}</T>
+      </View>
+    </View>
+  );
 
-  return (
-    <View style={{ flex: 1 }}>
-      {ready && !list.length && (
+  if (ready && !items.length) {
+    return (
+      <View style={{ flex: 1 }}>
         <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 28, paddingBottom: 40 }}>
           <Void onPress={() => router.push('/compose')} />
           <T style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.6, textAlign: 'center' }}>Söylenemeyen ne var?</T>
-        </View>
-      )}
-      {view === 'board' && list.map((u, i) => {
-        const a = i * 2.39996, r = 26 + Math.sqrt(i) * 46;
-        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.9;
-        const label = isSealed(u) ? 'Mühürlü' : u.state === 'draft' ? 'Taslak' : textOf(u).slice(0, 18);
-        return (
-          <Pressable key={u.id} accessibilityLabel={label} onPress={() => router.push(`/unsaid/${u.id}`)} style={{ position: 'absolute', left: x - 34, top: y - 30, width: 68, alignItems: 'center' }}>
-            <Star size={i === 0 ? 8 : 6} glow={i === 0 ? 14 : 10} />
-            <T numberOfLines={1} style={{ color: C.ink3, fontSize: 10, marginTop: -6 }}>{label}</T>
+          <Pressable accessibilityRole="button" onPress={() => { tick(); seed(); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+            <T style={{ color: C.ink2, fontSize: 15, textDecorationLine: 'underline' }}>Örnek Unsaid’lerle dene</T>
           </Pressable>
-        );
-      })}
-      {view === 'list' && (
-        <View style={{ position: 'absolute', top: 130, left: 16, right: 16, gap: 6 }}>
-          {list.map(u => (
-            <Pressable key={u.id} onPress={() => router.push(`/unsaid/${u.id}`)} style={{ minHeight: 64, borderRadius: 18, backgroundColor: C.fill1, paddingHorizontal: 16, justifyContent: 'center' }}>
-              <T numberOfLines={1} style={{ fontSize: 16, fontWeight: '500' }}>{isSealed(u) ? 'Mühürlü Unsaid' : textOf(u) || 'Boş taslak'}</T>
-              <T style={{ fontSize: 13, color: C.ink3, marginTop: 2 }}>{u.state === 'draft' ? 'Taslak' : isSealed(u) ? 'Mühürlü' : 'Gizli'}</T>
-            </Pressable>
-          ))}
         </View>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{chrome}</View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
+      {view === 'board' && ready && (
+        <Board list={items} now={now} camera={app.camera} hintSeen={app.hintSeen}
+          onOpen={open}
+          onMove={(id, pos) => { const u = get(id); if (u) update({ ...u, pos }); }}
+          onCam={c => setApp(a => ({ ...a, camera: c }))}
+          onHintSeen={() => setApp(a => ({ ...a, hintSeen: true }))}
+          onToHuman={() => router.navigate('/gokyuzu')} />
       )}
-      <SafeAreaView edges={['top']} pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-        <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T style={{ fontSize: 22, fontWeight: '300', letterSpacing: 3.5 }}>unsaid.</T>
-          <IconBtn name="search" label="Ara" />
-        </View>
-        <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Seg label="Görünüm" value={view} onChange={setView} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }]} />
-          <T style={{ fontSize: 13, color: C.ink3 }}>{`${items.length} Unsaid`}</T>
-        </View>
-      </SafeAreaView>
+      {view === 'list' && <EntryList list={items} now={now} onOpen={open} top={headH} />}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+        {view === 'board' && <LinearGradient pointerEvents="none" colors={['rgba(5,5,9,0.9)', 'rgba(5,5,9,0.9)', 'rgba(5,5,9,0)']} locations={[0, 0.58, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headH + 26 }} />}
+        {view === 'list' && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headH, backgroundColor: 'rgba(5,5,9,0.9)' }} />}
+        {chrome}
+        {showPrompt && (
+          <View style={{ marginHorizontal: 14, marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 8, paddingRight: 6, borderRadius: 16, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Bugünün sorusu: ${todayPrompt(now)}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}
+              onPress={() => { tick(); setApp(a => ({ ...a, promptDay: dayKey(now) })); router.push({ pathname: '/compose', params: { prompt: todayPrompt(now) } }); }}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: C.fill1, alignItems: 'center', justifyContent: 'center' }}><Icon name="pen" size={18} /></View>
+              <T style={{ flex: 1, fontSize: 15, fontWeight: '500', lineHeight: 18 }}>{todayPrompt(now)}</T>
+            </Pressable>
+            <IconBtn name="close" label="Bugünlük gizle" onPress={() => setApp(a => ({ ...a, promptDay: dayKey(now) }))} style={{ backgroundColor: 'transparent' }} />
+          </View>
+        )}
+      </View>
     </View>
   );
 }
