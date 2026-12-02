@@ -10,7 +10,15 @@ export interface Block {
   assetId?: string;
   /** voice length in seconds */
   duration?: number;
+  /** drawing: the strokes themselves (so it stays sharp at any size) */
+  strokes?: Stroke[];
+  /** width / height of a photo or drawing */
+  aspect?: number;
 }
+
+export type InkColor = 'ink' | 'accent' | 'rose' | 'sand';
+/** one line of a drawing; points and width are relative to the drawing's width (0–1) */
+export interface Stroke { c: InkColor; w: number; p: [number, number][] }
 
 export interface Version {
   id: string;

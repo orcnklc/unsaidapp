@@ -13,7 +13,7 @@ export function hash(s: string): number { let h = 2166136261; for (let i = 0; i 
 export class RuleError extends Error {}
 
 /* ---------- blocks ---------- */
-export const nonEmpty = (b: Block): boolean => (b.type === 'text' ? !!b.text?.trim() : !!b.assetId);
+export const nonEmpty = (b: Block): boolean => (b.type === 'text' ? !!b.text?.trim() : b.type === 'drawing' ? !!(b.strokes?.length || b.assetId) : !!b.assetId);
 export const blocksEmpty = (bl: Block[]) => !bl.some(nonEmpty);
 export const curVersion = (u: Unsaid) => u.versions[u.versions.length - 1];
 export const blocksOf = (u: Unsaid): Block[] => (u.state === 'draft' ? u.draft ?? [] : curVersion(u)?.blocks ?? []).filter(nonEmpty);
@@ -22,7 +22,7 @@ export const textOf = (u: Unsaid): string => textOfBlocks(blocksOf(u));
 export type Kind = 'text' | 'voice' | 'photo' | 'drawing' | 'mixed';
 export function kindOf(bl: Block[]): Kind { const t = [...new Set(bl.filter(nonEmpty).map(b => b.type))]; if (!t.length) return 'text'; return t.length > 1 ? 'mixed' : t[0]; }
 /** Content signature: an edit with the same signature makes no new version. */
-export const sig = (bl: Block[]) => JSON.stringify(bl.filter(nonEmpty).map(b => [b.type, (b.text || '').trim(), b.assetId || '']));
+export const sig = (bl: Block[]) => JSON.stringify(bl.filter(nonEmpty).map(b => [b.type, (b.text || '').trim(), b.assetId || '', b.strokes ? hash(JSON.stringify(b.strokes)) : 0]));
 
 export const STATE_LABEL = { draft: 'Taslak', kept: 'Gizli', sealed: 'Mühürlü' } as const;
 export const KIND_LABEL: Record<Kind, string> = { text: 'Yazı', voice: 'Ses kaydı', photo: 'Fotoğraf', drawing: 'Çizim', mixed: 'Karışık' };
@@ -107,6 +107,13 @@ export const cancelReminder = (u: Unsaid, now: number): Unsaid => (u.reminder ? 
 /** Reminders whose time has come flip to "fired"; returns the changed ones. */
 export function dueReminders(list: Unsaid[], now: number): Unsaid[] {
   return list.filter(u => u.reminder?.state === 'scheduled' && now >= u.reminder.at).map(u => ({ ...u, reminder: { ...u.reminder!, state: 'fired' as const } }));
+}
+
+/** every asset file still used by any Unsaid (drafts and all versions) */
+export function usedAssets(list: Unsaid[]): Set<string> {
+  const s = new Set<string>();
+  for (const u of list) for (const b of [...(u.draft ?? []), ...u.versions.flatMap(v => v.blocks)]) if (b.assetId) s.add(b.assetId);
+  return s;
 }
 
 /** "Kopyasını oluştur": a new draft with the same content, nowhere sent */
@@ -197,10 +204,11 @@ export function upgradeApp(raw: unknown): AppState {
  */
 export function upgradeUnsaid(raw: any, slot: number): Unsaid {
   const block = (b: any): Block => {
-    const out: Block = { id: b.id ?? uid(), type: b.type ?? 'text' };
-    if (b.text !== undefined) out.text = b.text;
-    if (b.assetId ?? b.assetUri) out.assetId = b.assetId ?? b.assetUri;
-    if (b.duration ?? b.durationSec) out.duration = b.duration ?? b.durationSec;
+    // keep everything a block has (strokes, aspect, …); only rename the old fields
+    const { assetUri, durationSec, ...rest } = b;
+    const out: Block = { ...rest, id: b.id ?? uid(), type: b.type ?? 'text' };
+    if (!out.assetId && assetUri) out.assetId = assetUri;
+    if (out.duration === undefined && durationSec) out.duration = durationSec;
     return out;
   };
   const versions = (raw.versions ?? []).map((v: any, i: number) => ({ id: v.id ?? uid(), seq: v.seq ?? i + 1, createdAt: v.createdAt ?? raw.createdAt ?? 0, blocks: (v.blocks ?? []).map(block) }));

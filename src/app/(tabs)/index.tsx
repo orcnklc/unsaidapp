@@ -6,6 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { dayKey, todayPrompt } from '../../domain/rules.ts';
 import { seedDemo } from '../../domain/seed.ts';
+import { makeWav } from '../../domain/wav.ts';
+import { saveBytes } from '../../data/assets';
+import { useFeedback } from '../../ui/feedback';
 import { Board } from '../../ui/board/Board';
 import { EntryList } from '../../ui/EntryList';
 import { Icon } from '../../ui/Icon';
@@ -29,7 +32,11 @@ export default function Evren() {
   useEffect(() => { if (view === 'list' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
   const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now) && quietUntil <= now;
   const open = (id: string) => router.push(`/unsaid/${id}`);
-  const seed = () => { const r = seedDemo(app, now, TZ); updateMany(r.list); setApp(() => r.app); };
+  const { toast } = useFeedback();
+  const seed = async () => {
+    const voiceId = await saveBytes(makeWav(5), 'wav', 'audio/wav').catch(() => undefined);
+    const r = seedDemo(app, now, TZ, voiceId); updateMany(r.list); setApp(() => r.app); toast('Örnek Unsaid’ler eklendi.');
+  };
 
   const chrome = (
     <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
@@ -50,7 +57,7 @@ export default function Evren() {
         <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 28, paddingBottom: 40 }}>
           <Void onPress={() => router.push('/compose')} />
           <T style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.6, textAlign: 'center' }}>Söylenemeyen ne var?</T>
-          <Pressable accessibilityRole="button" onPress={() => { tick(); seed(); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+          <Pressable accessibilityRole="button" onPress={() => { tick(); void seed(); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
             <T style={{ color: C.ink2, fontSize: 15, textDecorationLine: 'underline' }}>Örnek Unsaid’lerle dene</T>
           </Pressable>
         </View>

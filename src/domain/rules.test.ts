@@ -138,3 +138,13 @@ test('eski kayıtlar kaybolmadan yeni yapıya taşınır', () => {
   assert.equal(app.settings.sound, false);
   assert.equal(app.settings.lock, false);
 });
+
+test('yüklerken çizimin çizgileri ve fotoğrafın oranı korunur', () => {
+  const stored = { id: 'd1', state: 'kept', createdAt: 1, updatedAt: 1, draft: null, reflections: [], shares: [], reminder: null, public: null, hue: 1, pos: { x: 0, y: 0 },
+    versions: [{ id: 'v', seq: 1, createdAt: 1, blocks: [{ id: 'b1', type: 'drawing', strokes: [{ c: 'ink', w: 0.01, p: [[0.1, 0.1], [0.2, 0.2]] }], aspect: 0.8 }, { id: 'b2', type: 'photo', assetId: 'a.jpg', aspect: 2 }] }] };
+  const u = r.upgradeUnsaid(stored, 0);
+  assert.equal(u.versions[0].blocks[0].strokes?.length, 1);
+  assert.equal(u.versions[0].blocks[0].aspect, 0.8);
+  assert.equal(u.versions[0].blocks[1].aspect, 2);
+  assert.ok(r.nonEmpty(u.versions[0].blocks[0]));
+});

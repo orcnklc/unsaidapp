@@ -1,29 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useStore } from '../../state/store';
-import type { Unsaid } from '../../domain/types.ts';
-import { addVersion, curVersion, keep, sig, textOfBlocks, uid } from '../../domain/rules.ts';
+import type { Block, Unsaid } from '../../domain/types.ts';
+import { addVersion, blocksEmpty, curVersion, keep, nonEmpty, sig, uid } from '../../domain/rules.ts';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Btn, Chip, IconBtn } from '../../ui/kit';
 import { EASE } from '../../ui/motion';
+import { BlockEditor, ensureTrailingText, withAdded, type EditorRef } from '../../ui/media/BlockEditor';
+import { DrawScreen } from '../../ui/media/DrawScreen';
+import { pickPhoto } from '../../ui/media/pickPhoto';
+import { VoiceSheet } from '../../ui/media/VoiceSheet';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { useNoGalaxy } from '../../ui/sky/SkyContext';
 import { C, F, HUES } from '../../ui/theme';
-import { WordMirror, type WordMirrorRef } from '../../ui/WordMirror';
 
 const FS = 28, LH = 35;
 
 /**
- * v3's full-screen writer, for going on with a draft (Devam et) or writing a new version (Düzenle).
- * Editing never touches the original: Bitti saves "Sürüm N".
+ * v3's full-screen writer, for going on with a draft (Devam et), writing a new version (Düzenle)
+ * or a letter to your future self (Kendine yaz). Editing never touches the original: Bitti saves "Sürüm N".
  */
 export default function Write() {
   useNoGalaxy();
@@ -34,19 +37,19 @@ export default function Write() {
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const reduce = useReducedMotion();
-  const future = mode === 'future';
+  const future = mode === 'future', edit = mode === 'edit';
   const [createdId, setCreatedId] = useState<string | null>(null);
   const u0 = get(createdId ?? id);
-  const edit = mode === 'edit';
-  const startText = u0 ? textOfBlocks(edit ? curVersion(u0).blocks : u0.draft ?? []) : '';
-  const [text, setText] = useState(startText);
+  const [start] = useState<Block[]>(() => (u0 ? (edit ? curVersion(u0).blocks.map(b => ({ ...b, id: uid() })) : (u0.draft ?? []).map(b => ({ ...b }))) : []));
+  const [blocks, setBlocks] = useState<Block[]>(() => ensureTrailingText(start));
   const [saved, setSaved] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const [voice, setVoice] = useState(false);
+  const [draw, setDraw] = useState<null | { bid: string | null }>(null);
   const uRef = useRef<Unsaid | undefined>(u0);
-  const mirror = useRef<WordMirrorRef>(null);
-  const empty = !text.trim();
-  const blocks = () => [{ id: uid(), type: 'text' as const, text }];
-  const changed = sig(blocks()) !== sig([{ id: 'x', type: 'text', text: startText }]);
+  const editor = useRef<EditorRef>(null);
+  const empty = blocksEmpty(blocks);
+  const changed = sig(blocks) !== sig(start);
 
   const enter = useSharedValue(reduce ? 1 : 0);
   useEffect(() => { enter.set(withTiming(1, { duration: 420, easing: EASE })); }, [enter]);
@@ -54,17 +57,24 @@ export default function Write() {
 
   /* drafts save themselves as you write; a new version only on Bitti */
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const persist = (t = text) => {
-    if (edit || !t.trim()) return;
+  const persist = (bl = blocks) => {
+    if (edit || blocksEmpty(bl)) return;
+    const clean = bl.filter(nonEmpty);
     if (!uRef.current) {
       // "Kendine yaz": the draft exists from the first word on, marked for the future
-      const d = createDraft([{ id: uid(), type: 'text', text: t }], { future: true, hue: 5 });
+      const d = createDraft(clean, { future: true, hue: 5 });
       uRef.current = d; setCreatedId(d.id); setSaved(true); return;
     }
-    const next = { ...uRef.current, draft: [{ id: uid(), type: 'text' as const, text: t }], updatedAt: now() };
+    const next = { ...uRef.current, draft: clean, updatedAt: now() };
     uRef.current = next; update(next); setSaved(true);
   };
-  const onChange = (t: string) => { setText(t); setSaved(false); if (timer.current) clearTimeout(timer.current); if (!edit) timer.current = setTimeout(() => persist(t), 500); };
+  const change = (bl: Block[], soon = false) => {
+    setBlocks(bl); setSaved(false);
+    if (timer.current) clearTimeout(timer.current);
+    if (edit) return;
+    if (soon) persist(bl); else timer.current = setTimeout(() => persist(bl), 500);
+  };
+  const add = (b: Block) => change(withAdded(blocks, b), true);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   if (!u0 && !future) return null;
@@ -82,7 +92,7 @@ export default function Write() {
     if (edit) {
       setUnsaved(false);
       if (!changed) { router.back(); return; }
-      const next = addVersion(get(id)!, blocks(), now()); update(next);
+      const next = addVersion(get(id)!, blocks, now()); update(next);
       router.back(); hud('layers', `Sürüm ${curVersion(next).seq} kaydedildi`); return;
     }
     persist();
@@ -92,9 +102,10 @@ export default function Write() {
     // v3: a letter to your future self is kept and goes straight to sealing (30 days preselected)
     if (future) { update(keep(target, now())); router.replace({ pathname: '/unsaid/[id]', params: { id: target.id, seal: '30d' } }); return; }
     const go = () => router.replace({ pathname: '/decide/[id]', params: { id: target.id, born: '1' } });
-    if (reduce || !mirror.current) { go(); return; }
-    mirror.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
+    if (reduce || !editor.current) { go(); return; }
+    editor.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
   };
+  const photo = async () => { Keyboard.dismiss(); try { const b = await pickPhoto(); if (b) add(b); } catch { toast('Bu fotoğraf açılamadı. Başka bir tane dene.'); } };
 
   return (
     <Animated.View style={[{ flex: 1, paddingTop: insets.top }, st]}>
@@ -117,19 +128,17 @@ export default function Write() {
           )}
           {!!u0?.prompt && (
             <View style={{ borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, marginTop: 6, marginBottom: 10, backgroundColor: 'rgba(255,215,160,0.06)' }}>
-              <Animated.Text style={{ fontFamily: F.semibold, fontSize: 18, color: C.ink, marginTop: 3 }}>{u0?.prompt}</Animated.Text>
+              <Animated.Text style={{ fontFamily: F.semibold, fontSize: 18, color: C.ink, marginTop: 3 }}>{u0.prompt}</Animated.Text>
             </View>
           )}
-          <View>
-            <TextInput autoFocus multiline value={text} onChangeText={onChange} accessibilityLabel="Yazı"
-              placeholder={future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'} placeholderTextColor={C.ink3}
-              style={{ minHeight: 48, color: C.ink, fontSize: FS, lineHeight: LH, fontFamily: F.light, paddingHorizontal: 0, paddingVertical: 6, textAlignVertical: 'top', outlineWidth: 0 } as object} />
-            <WordMirror ref={mirror} text={text} fontSize={FS} lineHeight={LH} top={6} />
-          </View>
+          <BlockEditor ref={editor} blocks={blocks} onChange={bl => change(bl)} fontSize={FS} lineHeight={LH} autoFocus
+            placeholder={future ? 'Sevgili gelecekteki ben…' : u0?.prompt ? 'Aklına gelen ilk şey…' : 'Aklında ne var?'}
+            onEditDrawing={bid => { Keyboard.dismiss(); setDraw({ bid }); }} />
         </ScrollView>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginHorizontal: 12, padding: 6 }}>
           {([['text', 'Yazı'], ['image', 'Fotoğraf'], ['mic', 'Ses'], ['pen', 'Çizim']] as [IconName, string][]).map(([ic, label]) => (
-            <Pressable key={ic} accessibilityRole="button" accessibilityLabel={label} onPress={() => ic === 'text' ? undefined : toast('Fotoğraf, ses ve çizim 6. adımda geliyor.')}
+            <Pressable key={ic} accessibilityRole="button" accessibilityLabel={label}
+              onPress={() => { if (ic === 'image') void photo(); else if (ic === 'mic') { Keyboard.dismiss(); setVoice(true); } else if (ic === 'pen') { Keyboard.dismiss(); setDraw({ bid: null }); } else change(ensureTrailingText(blocks)); }}
               style={({ pressed }) => ({ minWidth: 64, minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 22, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
               <View style={{ width: 41, height: 41, borderRadius: 21, backgroundColor: C.fill1, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={21} /></View>
             </Pressable>
@@ -141,6 +150,16 @@ export default function Write() {
         </Pressable>
       </KeyboardAvoidingView>
 
+      {voice && <VoiceSheet onClose={() => setVoice(false)} onAdd={b => { setVoice(false); add(b); }} />}
+      {draw && (
+        <DrawScreen initial={draw.bid ? blocks.find(b => b.id === draw.bid)?.strokes : undefined} onCancel={() => setDraw(null)}
+          onDone={(strokes, aspect) => {
+            const bid = draw.bid; setDraw(null);
+            if (!strokes.length) return;
+            if (bid) change(blocks.map(b => (b.id === bid ? { ...b, strokes, aspect } : b)), true);
+            else add({ id: uid(), type: 'drawing', strokes, aspect });
+          }} />
+      )}
       {unsaved && (
         <Sheet onClose={() => setUnsaved(false)} label="Kaydedilmemiş değişiklik">
           <SheetHead title="Kaydedilsin mi?" onClose={() => setUnsaved(false)} />

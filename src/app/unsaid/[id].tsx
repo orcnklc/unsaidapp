@@ -9,7 +9,7 @@ import { useStore } from '../../state/store';
 import { ui } from '../../state/ui';
 import type { Unsaid } from '../../domain/types.ts';
 import {
-  GRANT_LABEL, activeGrants, cancelReminder, crack, curVersion, duplicate, grantState, isSealed, keep, removeReflection, sealReady, setPublicState, textOfBlocks,
+  GRANT_LABEL, activeGrants, cancelReminder, crack, curVersion, duplicate, entryLabel, grantState, isSealed, keep, nonEmpty, removeReflection, sealReady, setPublicState,
 } from '../../domain/rules.ts';
 import { fmtD, fmtDT, fmtLong, fmtShort, up } from '../../domain/format.ts';
 import { useFeedback } from '../../ui/feedback';
@@ -19,6 +19,7 @@ import type { IconName } from '../../ui/iconPaths';
 import { Btn, Chip, Eyebrow, IconBtn, Opt, T, tick } from '../../ui/kit';
 import { EASE, SPRING } from '../../ui/motion';
 import { Pearl } from '../../ui/Pearl';
+import { BlocksView } from '../../ui/media/Blocks';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { DeleteSheet } from '../../ui/sheets/DeleteSheet';
 import { RemindSheet } from '../../ui/sheets/RemindSheet';
@@ -152,7 +153,7 @@ export default function Detail() {
                 </View>
               )}
               <Reveal on={anim === 'reveal'}>
-                {textOfBlocks(blocks) ? <T style={{ fontSize: 29, lineHeight: 35.4, fontWeight: '300', letterSpacing: -0.15 }}>{textOfBlocks(blocks)}</T> : <T style={{ color: C.ink2 }}>Bu taslak boş.</T>}
+                {blocks.some(nonEmpty) ? <BlocksView blocks={blocks} /> : <T style={{ color: C.ink2 }}>Bu taslak boş.</T>}
               </Reveal>
               <StatusCards u={u} now={now} onRemCancel={() => { update(cancelReminder(u, clock())); toast('Hatırlatma kaldırıldı.'); }}
                 onPub={s => { update(setPublicState(u, s, clock())); }} />
@@ -180,7 +181,7 @@ export default function Detail() {
 
         {sheet === 'menu' && (
           <Sheet onClose={() => setSheet(null)} label="İşlemler">
-            <SheetHead title={sealed ? 'Mühürlü Unsaid' : textOfBlocks(blocks).split('\n')[0].slice(0, 64) || 'Unsaid'} onClose={() => setSheet(null)} />
+            <SheetHead title={entryLabel(u)} onClose={() => setSheet(null)} />
             {u.state === 'kept' && <Opt icon="bell" title="Hatırlat" onPress={() => setSheet('remind')} />}
             {u.state === 'kept' && <Opt icon="pen" title="Not ekle" onPress={() => { setSheet(null); router.push({ pathname: '/reflect/[id]', params: { id: u.id } }); }} />}
             {!sealed && <Opt icon="copy" title="Kopyasını oluştur" onPress={() => {

@@ -10,7 +10,7 @@ tags: [core]
 - tapOn:
     text: ".*Örnek Unsaid.*"
 - extendedWaitUntil:
-    visible: "8 Unsaid"
+    visible: "10 Unsaid"
     timeout: 8000
 - tapOn: "Liste"
 - tapOn: "Bugün otobüste.*"

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppState, Block, Unsaid } from '../domain/types.ts';
 import * as rules from '../domain/rules.ts';
 import { repo } from '../data/repo';
+import { clearAssets, removeUnused } from '../data/assets';
 
 /** v3's `S`, split in two: the Unsaids (one row each) and the rest of the app state (one row). */
 interface Store {
@@ -56,7 +57,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     list.forEach(u => { if (ids.has(u.id)) void repo.put(u); });
   }, []);
   const update = useCallback((u: Unsaid) => updateMany([u]), [updateMany]);
-  const remove = useCallback((id: string) => { setItems(prev => prev.filter(x => x.id !== id)); void repo.remove(id); }, []);
+  const remove = useCallback((id: string) => {
+    setItems(prev => { const next = prev.filter(x => x.id !== id); setTimeout(() => removeUnused(rules.usedAssets(next)), 0); return next; });
+    void repo.remove(id);
+  }, []);
   const createDraft = useCallback((blocks: Block[], o: Partial<Unsaid> = {}) => {
     const t = now();
     const { u, app: a } = rules.newUnsaid(appRef.current, t, o);
@@ -65,7 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return d;
   }, [now, setApp, update]);
   const clearAll = useCallback(async () => {
-    await repo.clear(); const a = rules.defaultApp(); appRef.current = a; setAppState(a); setItems([]);
+    await repo.clear(); clearAssets(); const a = rules.defaultApp(); appRef.current = a; setAppState(a); setItems([]);
   }, []);
 
   const value = useMemo<Store>(() => ({
