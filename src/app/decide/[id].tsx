@@ -18,7 +18,7 @@ export default function Decide() {
   const now = Date.now();
   const t = textOf(u);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, paddingHorizontal: 22 }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', paddingHorizontal: 22 }}>
       <Text numberOfLines={3} style={{ color: C.ink2, fontSize: 17, textAlign: 'center', marginTop: 18 }}>“{t}”</Text>
       {needsSupport(t) && (
         <View style={{ marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,215,160,0.09)' }}>
@@ -31,11 +31,11 @@ export default function Decide() {
         <View style={{ gap: 10, paddingBottom: 18 }}>
           <Btn title="Gizli tut" onPress={() => { update(keep(u, now)); home(); }} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn title="Mühürle" kind="ghost" style={{ flex: 1 }} onPress={() => setMode('seal')} />
-            <Btn title="Hatırlat" kind="ghost" style={{ flex: 1 }} onPress={() => setMode('remind')} />
+            <Btn title="Mühürle" kind="secondary" style={{ flex: 1 }} onPress={() => setMode('seal')} />
+            <Btn title="Hatırlat" kind="secondary" style={{ flex: 1 }} onPress={() => setMode('remind')} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn title="Taslak kalsın" kind="ghost" style={{ flex: 1 }} onPress={home} />
+            <Btn title="Taslak kalsın" kind="secondary" style={{ flex: 1 }} onPress={home} />
             <Btn title="Unut" kind="danger" style={{ flex: 1 }} onPress={() => setMode('forget')} />
           </View>
           <Text style={{ color: C.ink3, fontSize: 12, textAlign: 'center' }}>Birine gönder ve Gökyüzü sonraki aşamalarda</Text>
@@ -46,18 +46,18 @@ export default function Decide() {
           <Text style={{ color: C.ink, fontSize: 18, fontWeight: '600' }}>Ne zamana kadar?</Text>
           <Text style={{ color: C.ink3 }}>O güne kadar sen de açamazsın. Erken açılmaz.</Text>
           {[[1, '1 gün'], [7, '7 gün'], [30, '30 gün']].map(([d, l]) => (
-            <Btn key={l} title={String(l)} kind="ghost" onPress={() => { update(seal(u, now + Number(d) * DAY, now)); home(); }} />
+            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(seal(u, now + Number(d) * DAY, now)); home(); }} />
           ))}
-          <Btn title="Vazgeç" kind="ghost" onPress={() => setMode('main')} />
+          <Btn title="Vazgeç" kind="secondary" onPress={() => setMode('main')} />
         </View>
       )}
       {mode === 'remind' && (
         <View style={{ gap: 10, paddingBottom: 18 }}>
           <Text style={{ color: C.ink, fontSize: 18, fontWeight: '600' }}>Sana ne zaman hatırlatalım?</Text>
           {[[1, 'Yarın'], [7, '1 hafta sonra']].map(([d, l]) => (
-            <Btn key={l} title={String(l)} kind="ghost" onPress={() => { update(remind(keep(u, now), now + Number(d) * DAY, now)); home(); }} />
+            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(remind(keep(u, now), now + Number(d) * DAY, now)); home(); }} />
           ))}
-          <Btn title="Vazgeç" kind="ghost" onPress={() => setMode('main')} />
+          <Btn title="Vazgeç" kind="secondary" onPress={() => setMode('main')} />
         </View>
       )}
       {mode === 'forget' && (
@@ -65,7 +65,7 @@ export default function Decide() {
           <Text style={{ color: C.ink, fontSize: 18, fontWeight: '600' }}>Unutulsun mu?</Text>
           <Text style={{ color: C.ink3 }}>Geri alınamaz.</Text>
           <Btn title="Unut" kind="danger" onPress={() => { remove(u.id); home(); }} />
-          <Btn title="Vazgeç" kind="ghost" onPress={() => setMode('main')} />
+          <Btn title="Vazgeç" kind="secondary" onPress={() => setMode('main')} />
         </View>
       )}
     </SafeAreaView>

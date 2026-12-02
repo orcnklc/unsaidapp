@@ -15,7 +15,7 @@ export default function UnsaidScreen() {
   if (!u) return null;
   const now = Date.now();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
       <View style={{ paddingHorizontal: 16, height: 52, flexDirection: 'row', alignItems: 'center' }}>
         <Pressable accessibilityLabel="Geri" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><Muted>{isSealed(u) ? 'Mühürlü' : u.state === 'draft' ? 'Taslak · yalnızca sen' : 'Gizli · yalnızca sen'}</Muted></View>

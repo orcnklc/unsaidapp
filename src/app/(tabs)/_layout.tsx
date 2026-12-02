@@ -1,16 +1,18 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Text, type ColorValue } from 'react-native';
-import { C } from '../../ui/theme';
-
-const icon = (glyph: string) => ({ color }: { color: ColorValue }) => <Text style={{ color, fontSize: 18 }}>{glyph}</Text>;
+import { useStore } from '../../state/store';
+import { sealReady } from '../../domain/rules.ts';
+import { TabBar } from '../../ui/TabBar';
 
 export default function TabsLayout() {
+  const { items } = useStore();
+  const ready = items.some(u => sealReady(u, Date.now()));
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line }, tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.ink3, sceneStyle: { backgroundColor: C.bg } }}>
-      <Tabs.Screen name="index" options={{ title: 'Evren', tabBarIcon: icon('✦') }} />
-      <Tabs.Screen name="zaman" options={{ title: 'Zaman', tabBarIcon: icon('◷') }} />
-      <Tabs.Screen name="gokyuzu" options={{ title: 'Gökyüzü', tabBarIcon: icon('◎') }} />
-      <Tabs.Screen name="sen" options={{ title: 'Sen', tabBarIcon: icon('○') }} />
+    <Tabs tabBar={p => <TabBar {...p} dot={ready ? 'zaman' : undefined} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' }, animation: 'fade' }}>
+      <Tabs.Screen name="index" options={{ title: 'Evren' }} />
+      <Tabs.Screen name="zaman" options={{ title: 'Zaman' }} />
+      <Tabs.Screen name="gokyuzu" options={{ title: 'Gökyüzü' }} />
+      <Tabs.Screen name="sen" options={{ title: 'Sen' }} />
     </Tabs>
   );
 }

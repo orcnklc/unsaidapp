@@ -8,7 +8,7 @@ import { C, R } from '../../ui/theme';
 export default function Sen() {
   const { items } = useStore();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 20, gap: 14 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', padding: 20, gap: 14 }} edges={['top']}>
       <Title>Sen</Title>
       <View style={{ padding: 18, borderRadius: R.card, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, gap: 6 }}>
         <Text style={{ color: C.ink, fontSize: 16, fontWeight: '600' }}>Gizlilik</Text>

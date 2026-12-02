@@ -20,7 +20,7 @@ export default function Zaman() {
     </Pressable>
   );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <Title>Zaman</Title>
         <Text style={{ color: C.ink, fontSize: 20, marginTop: 8 }}>Sana dönecekler</Text>

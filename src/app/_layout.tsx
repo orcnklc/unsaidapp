@@ -1,27 +1,43 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { View } from 'react-native';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useFonts, Manrope_300Light, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../state/store';
-import { C } from '../ui/theme';
 import { applyLatestUpdate } from '../state/autoUpdate';
+import { Sky } from '../ui/sky/Sky';
+import { SkyProvider } from '../ui/sky/SkyContext';
+import { C } from '../ui/theme';
+
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent' } };
 
 export default function RootLayout() {
-  useEffect(() => { void applyLatestUpdate(); }, []);
+  useEffect(() => { void applyLatestUpdate(); void SystemUI.setBackgroundColorAsync(C.bg).catch(() => {}); }, []);
+  const [fonts] = useFonts({ Manrope_300Light, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaProvider>
-        <StoreProvider>
-          <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
-            <Stack.Screen name="(tabs)" />
-            {/* the writing sheet: your universe stays behind it */}
-            <Stack.Screen name="compose" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: C.sheet } }} />
-            <Stack.Screen name="decide/[id]" options={{ animation: 'fade' }} />
-            <Stack.Screen name="unsaid/[id]" />
-          </Stack>
-        </StoreProvider>
+        <SkyProvider>
+          <StoreProvider>
+            <StatusBar style="light" />
+            {/* one sky behind every screen; screens are see-through */}
+            <Sky />
+            <ThemeProvider value={theme}>
+            {fonts ? (
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+                <Stack.Screen name="(tabs)" />
+                {/* the writing sheet: your universe stays behind it */}
+                <Stack.Screen name="compose" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 24, contentStyle: { backgroundColor: C.sheet } }} />
+                <Stack.Screen name="decide/[id]" options={{ animation: 'fade' }} />
+                <Stack.Screen name="unsaid/[id]" />
+              </Stack>
+            ) : <View style={{ flex: 1 }} />}
+            </ThemeProvider>
+          </StoreProvider>
+        </SkyProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
