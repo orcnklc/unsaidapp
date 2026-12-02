@@ -35,7 +35,7 @@ type Props = {
   onHideNote(id: string): void;
 };
 
-/** v3's thought card: the words, "Biri, bir yerlerde.", and the only answers there are — light, and "me too". */
+/** v3's thought card: the words, "Biri, bir yerlerde.", and one door for answering: a light, and from there "Bende de". */
 export function ThoughtCard(p: Props) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -106,9 +106,12 @@ export function ThoughtCard(p: Props) {
                       <T numberOfLines={1} style={{ fontSize: 13, fontWeight: '500', color: p.lit ? '#FFE2B3' : C.ink2 }}>{p.lit ? LIGHT_LABEL[p.lit] : 'Anlıyorum'}</T>
                       {p.lit && <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}><Icon name={p.pickOpen ? 'close' : 'more'} size={14} color="#FFE2B3" /></View>}
                     </Pressable>
-                    {p.twinId
-                      ? <Pill icon="twin" label="Seninki" on onPress={p.onOpenTwin} />
-                      : <Pill icon="twin" label="Bende de" onPress={p.onEcho} />}
+                    {/* one door: "Bende de" steps out once you have felt it (or when yours already exists), always lit up */}
+                    {(p.twinId || (p.lit && !p.pickOpen)) && (
+                      <Animated.View entering={reduce ? undefined : FadeIn.duration(350)} style={{ flex: 1 }}>
+                        <Pill icon="twin" label={p.twinId ? 'Seninki' : 'Bende de'} on onPress={p.twinId ? p.onOpenTwin : p.onEcho} />
+                      </Animated.View>
+                    )}
                   </View>
                   {p.pickOpen && (
                     <Animated.View entering={FadeIn.duration(350)} accessibilityRole="radiogroup" accessibilityLabel="Bir söz seç" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', paddingTop: 2 }}>
@@ -121,6 +124,17 @@ export function ThoughtCard(p: Props) {
                           </Pressable>
                         );
                       })}
+                      {!p.twinId && (
+                        <Pressable accessibilityRole="button" accessibilityLabel="Bende de: kendi sözünle yaz" onPress={() => { tick(); p.onEcho(); }}
+                          style={({ pressed }) => ({ width: '100%', minHeight: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, backgroundColor: 'rgba(190,180,255,0.14)', borderWidth: 1, borderColor: 'rgba(200,190,255,0.45)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                          <Icon name="twin" size={16} color="#fff" />
+                          <View style={{ flex: 1 }}>
+                            <T style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>Bende de</T>
+                            <T style={{ fontSize: 12.5, color: 'rgba(238,236,246,0.7)' }}>Senin de var mı? Kendi sözünle yaz.</T>
+                          </View>
+                          <Icon name="chev" size={14} color="rgba(238,236,246,0.7)" />
+                        </Pressable>
+                      )}
                       {p.lit && (
                         <Pressable accessibilityRole="button" onPress={p.onUnlight} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: C.ink3 }}>
                           <T style={{ fontSize: 14, fontWeight: '500', color: C.ink2 }}>Geri al</T>

@@ -25,6 +25,8 @@ export const HUMAN: Thought[] = [
   { id:'h17', th:'aile', t:'Babamla ilk kez birlikte ağladık. Hiçbir şey söylemedik ama yetti.' },
   { id:'h18', th:'gurur', t:'Kırk yaşında yüzmeyi öğrendim. Kimseye söylemedim ama çok gururluyum.' }
 ];
+/** "Yakınımdakiler": what people around you left. Its own corner of the sky, shown only once you turn it on. */
+export const NEAR = 'yakin';
 const OPENERS = ['Dün gece', 'Bu sabah', 'Geçen hafta', 'Bugün', 'Yıllar sonra', 'Sonunda', 'Geçen ay', 'Pazar günü']
 const ENDINGS: Record<string, string[]> = {
   aile:['babamın sesindeki yorgunluğu fark ettim.', 'kardeşime onu ne kadar sevdiğimi söyleyemedim.', 'annemin bana ne kadar benzediğini düşündüm.', 'dedemin eski saatini taktım.', 'kızım bana sarıldı, ağlamamak için zor durdum.', 'babamla aynı şakaya güldük.', 'annemi aradım, sadece sesini duymak için.', 'kardeşimin çocukluk fotoğrafını buldum.', 'babama teşekkür etmek istedim ama yapamadım.', 'oğlumun gözlerinde kendimi gördüm.', 'annemin el yazısını bir kitabın arasında buldum.', 'ailemle aynı masada sessizce oturduk ve bu yetti.'],
@@ -32,11 +34,12 @@ const ENDINGS: Record<string, string[]> = {
   degisim:['eski bir alışkanlığımı bıraktım.', 'kimseye haber vermeden saçımı kestim.', 'işimden ayrılmaya karar verdim.', 'hayır dedim ve dünya yıkılmadı.', 'aynaya baktım ve kendimi tanıdım.', 'yıllardır taşıdığım bir kırgınlığı bıraktım.', 'yeni bir şehirde tek başıma yürüdüm.', 'fikrimi değiştirdim ve bunu yüksek sesle söyledim.', 'eski günlüklerimi okudum, o kişi artık ben değilim.', 'terapiye başladım.', 'telefonumu kapatıp bütün gün kendimle kaldım.', 'beni küçülten bir ilişkiyi bitirdim.'],
   umut:['erken kalktım ve iyi hissettim.', 'bir iş başvurusu yaptım.', 'balkondaki çiçek yeniden açtı.', 'geleceğe dair küçük bir plan yaptım.', 'doktordan iyi bir haber aldım.', 'bir kursa yazıldım.', 'yeniden resim yapmaya başladım.', 'bir dostum bana inandığını söyledi.', 'güneş odama girdi ve gülümsedim.', 'kendime bir mektup yazdım.', 'uzun zamandır ilk kez müzik açıp dans ettim.', 'ertelediğim randevuyu aldım.'],
   gurur:['korktuğum sunumu yaptım.', 'ilk maaşımla anneme hediye aldım.', 'koşuyu bitirdim.', 'zor bir konuşmayı sakin kalarak yaptım.', 'kimseye söylemeden bir kitabı bitirdim.', 'rafı kendi başıma duvara astım.', 'sınavı geçtim.', 'birine yardım ettim ve kimseye anlatmadım.', 'direksiyona geçtim, ellerim titremedi.', 'özür diledim, kolay değildi.', 'kendi yaptığım ekmeği sofraya koydum.', 'yardım istedim ve bu bir zayıflık değildi.'],
-  sevgi:['bir yabancı bana şemsiyesini verdi.', 'arkadaşım kapıma çorba bıraktı.', 'sevdiğim kişi bana bir not bırakmış.', 'kedim kucağımda uyudu.', 'eski bir dostum aradı, sadece halimi sormak için.', 'komşum bana sıcak ekmek getirdi.', 'biri bana iyi ki varsın dedi.', 'eşim yorgun olduğumu söylemeden anladı.', 'kızımın çizdiği resimde ben de vardım.', 'otobüste yaşlı bir teyze bana gülümsedi.', 'arkadaşlarımla sabaha kadar güldük.', 'biri adımı hatırladı ve bu bana çok iyi geldi.']
+  sevgi:['bir yabancı bana şemsiyesini verdi.', 'arkadaşım kapıma çorba bıraktı.', 'sevdiğim kişi bana bir not bırakmış.', 'kedim kucağımda uyudu.', 'eski bir dostum aradı, sadece halimi sormak için.', 'komşum bana sıcak ekmek getirdi.', 'biri bana iyi ki varsın dedi.', 'eşim yorgun olduğumu söylemeden anladı.', 'kızımın çizdiği resimde ben de vardım.', 'otobüste yaşlı bir teyze bana gülümsedi.', 'arkadaşlarımla sabaha kadar güldük.', 'biri adımı hatırladı ve bu bana çok iyi geldi.'],
+  yakin:['her sabah aynı fırının önünden geçiyorum, bugün ilk kez içeri girdim.', 'durakta bekleyen herkesin yorgun olduğunu fark ettim.', 'mahalledeki kedi bu sabah beni bekliyordu.', 'köşedeki bakkal adımı hatırladı.', 'parkta tek başıma oturdum ve iyi geldi.', 'eve dönerken şehrin ışıklarına uzun uzun baktım.', 'yağmurda herkes koşarken ben yavaş yürüdüm.', 'apartmanın merdivenlerinde komşumla ilk kez konuştum.', 'otobüs camından gün doğumunu izledim.', 'pazarda yaşlı bir amca bana fazladan mandalina verdi.', 'gece yarısı sokak sessizdi ve hiç korkmadım.', 'balkondan karşı binadaki ışıkların tek tek söndüğünü izledim.', 'yolda bir çocuk bana el salladı.', 'sahilde rüzgâra karşı yürüdüm, kafam boşaldı.', 'aynı kafede her gün aynı masada oturan kadına gülümsedim.', 'trafikte kimse korna çalmadı ve şaşırdım.']
 };
 export const NOTE_SAMPLES = ['Ben de aynısını yaşadım. Geçiyor, söz.', 'Bunu okuyunca biraz hafifledim.', 'Ben de ona hiç söyleyemedim.', 'Benim içimde de aynı cümle var.', 'Ben de oradaydım. Şimdi daha iyiyim.', 'Okudum ve aklıma annem geldi.', 'Aynı şehirden ben de gittim. Özlüyorum.']
 
-export const THEMES: [string, string][] = [['all', 'Tümü'], ['aile', 'Aile'], ['ozlem', 'Özlem'], ['degisim', 'Değişim'], ['umut', 'Umut'], ['gurur', 'Gurur'], ['sevgi', 'Sevgi']];
+export const THEMES: [string, string][] = [['all', 'Tümü'], ['aile', 'Aile'], ['ozlem', 'Özlem'], ['degisim', 'Değişim'], ['umut', 'Umut'], ['gurur', 'Gurur'], ['sevgi', 'Sevgi'], ['yakin', 'Yakınımdakiler']];
 export const THEME_LABEL: Record<string, string> = Object.fromEntries(THEMES);
 export const LIGHTS: [string, string][] = [['anliyorum', 'Anlıyorum'], ['yalniz', 'Yalnız değilsin'], ['yasadim', 'Yanındayım'], ['hafif', 'Umarım hafiflersin'], ['gurur', 'Seninle gurur duydum']];
 export const LIGHT_LABEL: Record<string, string> = { ...Object.fromEntries(LIGHTS), bendede: 'Biri: bende de' };
@@ -46,18 +49,21 @@ export const POOL: Thought[] = (() => {
   const out: Thought[] = HUMAN.map(h => ({ ...h }));
   Object.entries(ENDINGS).forEach(([th, list], ti) => list.forEach((end, ei) => {
     out.push({ id: `g_${th}_${ei}`, th, t: `${OPENERS[(ei * 3 + ti * 2) % OPENERS.length]} ${end}` });
-    if (ei % 2 === 0) out.push({ id: `n_${th}_${ei}`, th, reserve: true, t: `${OPENERS[(ei * 3 + ti * 2 + 4) % OPENERS.length]} ${ENDINGS[th][(ei + 5) % list.length]}` });
+    if (ei % 2 === 0 && th !== NEAR) out.push({ id: `n_${th}_${ei}`, th, reserve: true, t: `${OPENERS[(ei * 3 + ti * 2 + 4) % OPENERS.length]} ${ENDINGS[th][(ei + 5) % list.length]}` });
   }));
   return out;
 })();
 export const POOL_BY_ID: Record<string, Thought> = Object.fromEntries(POOL.map(h => [h.id, h]));
 
-export const REGIONS: [string, string][] = [['aile', 'Aile kıyısı'], ['ozlem', 'Özlem denizi'], ['degisim', 'Değişim geçidi'], ['umut', 'Umut tepesi'], ['gurur', 'Gurur bahçesi'], ['sevgi', 'Sevgi koyu']];
+const RING: [string, string][] = [['aile', 'Aile kıyısı'], ['ozlem', 'Özlem denizi'], ['degisim', 'Değişim geçidi'], ['umut', 'Umut tepesi'], ['gurur', 'Gurur bahçesi'], ['sevgi', 'Sevgi koyu']];
+export const REGIONS: [string, string][] = [...RING, [NEAR, 'Yakınımdakiler']];
 export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni gelenler'], ...REGIONS]);
-export const REGION_HUE: Record<string, number> = { aile: 1, ozlem: 3, degisim: 2, umut: 5, gurur: 0, sevgi: 4, yeni: 0 };
+export const REGION_HUE: Record<string, number> = { aile: 1, ozlem: 3, degisim: 2, umut: 5, gurur: 0, sevgi: 4, yeni: 0, yakin: 4 };
 export const REGION_C: Record<string, { x: number; y: number }> = {
-  ...Object.fromEntries(REGIONS.map(([k], i) => { const a = ((-90 + i * 60) * Math.PI) / 180; return [k, { x: Math.round(Math.cos(a) * 780), y: Math.round(Math.sin(a) * 780) }]; })),
+  ...Object.fromEntries(RING.map(([k], i) => { const a = ((-90 + i * 60) * Math.PI) / 180; return [k, { x: Math.round(Math.cos(a) * 780), y: Math.round(Math.sin(a) * 780) }]; })),
   yeni: { x: 0, y: 0 },
+  // out in the gap between Aile and Özlem, a little apart from the rest
+  yakin: { x: 675, y: -1170 },
 };
 export const SLOTS = 14, SLOTS_NEW = 10;
 export function slotPos(th: string, i: number) { const c = REGION_C[th]; const a = i * 2.39996 + (hash(th) % 6); const r = 88 * Math.sqrt(i + 0.7); return { x: Math.round(c.x + Math.cos(a) * r), y: Math.round(c.y + Math.sin(a) * r) }; }
@@ -149,7 +155,7 @@ export function monthList(now: number) {
 export function pastPick(key: string): Record<string, string[]> {
   const pick: Record<string, string[]> = {};
   for (const [th] of REGIONS) pick[th] = POOL.filter(h => h.th === th).sort((a, b) => hash(a.id + key) - hash(b.id + key)).slice(0, 9).map(h => h.id);
-  pick.yeni = POOL.slice().sort((a, b) => hash(a.id + key + 'c') - hash(b.id + key + 'c')).slice(0, 7).map(h => h.id);
+  pick.yeni = POOL.filter(h => h.th !== NEAR).sort((a, b) => hash(a.id + key + 'c') - hash(b.id + key + 'c')).slice(0, 7).map(h => h.id);
   return pick;
 }
 export const canPublish = (e: Unsaid) => !isSealed(e);

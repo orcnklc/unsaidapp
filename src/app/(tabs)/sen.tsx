@@ -54,7 +54,8 @@ export default function Sen() {
         <Card>
           <SwitchRow title="Sesler" on={app.settings.sound !== false} onChange={v => set('sound', v)} />
           <SwitchRow title="Bana gösterilen Bende de’ler" on={app.settings.notes !== false} onChange={v => set('notes', v)} />
-          <SwitchRow title="Fotoğraf önizlemesi" on={!!app.settings.photoPreviews} onChange={v => set('photoPreviews', v)} last />
+          <SwitchRow title="Fotoğraf önizlemesi" on={!!app.settings.photoPreviews} onChange={v => set('photoPreviews', v)} />
+          <SwitchRow title="Yakınımdakiler" sub="Gökyüzü’nde etrafındakilerin bıraktıkları. Kabaca şehrin kadar; kesin konumun gitmez." on={!!app.settings.near} onChange={v => set('near', v)} last />
         </Card>
 
         <Card>

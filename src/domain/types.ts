@@ -103,6 +103,8 @@ export interface Settings {
   sound: boolean;
   lock: boolean;
   notes: boolean;
+  /** Gökyüzü: "Yakınımdakiler" turned on (off until you say yes) */
+  near?: boolean;
 }
 
 /** Gökyüzü (Human Space) progress: what you've seen, lit, hidden. Demo data until there is a server. */

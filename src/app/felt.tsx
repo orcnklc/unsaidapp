@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
-import { LIGHT_LABEL, POOL_BY_ID, myLight, oneLine, receivedLights, receivedNotes, twinOf } from '../domain/human.ts';
+import { LIGHT_LABEL, POOL_BY_ID, THEME_LABEL, myLight, oneLine, receivedLights, receivedNotes, twinOf } from '../domain/human.ts';
 import { useFeedback } from '../ui/feedback';
 import { Chip, IconBtn, Seg, T, Void, tick } from '../ui/kit';
 import { Icon } from '../ui/Icon';
@@ -14,13 +14,16 @@ import { C } from '../ui/theme';
 /** İzlerin: what reached you (lights and "Bende de" words) and what you understood. Only you see this. */
 export default function Felt() {
   useNoGalaxy();
-  const { tab: tab0 } = useLocalSearchParams<{ tab?: 'in' | 'out' }>();
+  const { tab: tab0 } = useLocalSearchParams<{ tab?: 'in' | 'out' | 'read' }>();
   const { items, app, setApp, now } = useStore();
   const { toast } = useFeedback();
   const insets = useSafeAreaInsets();
   const mine = items.filter(e => e.public && ['pending', 'published'].includes(e.public.state)).sort((a, b) => (b.public!.at || 0) - (a.public!.at || 0));
   const lit = Object.keys(app.human.lights).map(id => POOL_BY_ID[id]).filter(Boolean);
-  const [tab, setTab] = useState<'in' | 'out'>(tab0 ?? (mine.length ? 'in' : 'out'));
+  const [tab, setTab] = useState<'in' | 'out' | 'read'>(tab0 ?? (mine.length ? 'in' : 'out'));
+  // what you read in the sky, newest first: a read star never comes back, so here is where you find it again
+  const read = [...app.human.seen].reverse().filter(id => !app.human.hidden.includes(id)).map(id => POOL_BY_ID[id]).filter(Boolean).slice(0, 40);
+  const lightUp = (id: string) => setApp(a => ({ ...a, human: { ...a.human, lights: { ...a.human.lights, [id]: 'anliyorum' }, felt: a.human.felt.includes(id) ? a.human.felt : [...a.human.felt, id] } }));
   const unlight = (id: string) => setApp(a => { const lights = { ...a.human.lights }; delete lights[id]; return { ...a, human: { ...a.human, lights, felt: a.human.felt.filter(x => x !== id) } }; });
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
@@ -31,8 +34,22 @@ export default function Felt() {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 + insets.bottom, gap: 22 }}>
         <T accessibilityRole="header" style={{ fontSize: 30, fontWeight: '500', letterSpacing: -0.6 }}>İzlerin</T>
-        <Seg label="İzler" value={tab} onChange={setTab} full options={[{ k: 'in', label: 'Sana gelenler' }, { k: 'out', label: 'Anladıkların' }]} />
-        {tab === 'in' ? (mine.length ? mine.map(e => {
+        <Seg label="İzler" value={tab} onChange={setTab} full options={[{ k: 'in', label: 'Sana gelenler' }, { k: 'out', label: 'Anladıkların' }, { k: 'read', label: 'Okudukların' }]} />
+        {tab === 'read' ? (read.length ? read.map(h => {
+          const tw = twinOf(items, h.id), l = myLight(app, h.id);
+          return (
+            <View key={h.id} style={{ backgroundColor: C.fill1, borderRadius: 18, padding: 18, gap: 10 }}>
+              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{(THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR')}</T>
+              <T style={{ fontSize: 20, lineHeight: 26, fontWeight: '500' }}>{h.t}</T>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
+                {l ? <LightChip label={LIGHT_LABEL[l]} /> : <Small icon="sun" label="Anlıyorum" onPress={() => { lightUp(h.id); toast('Işığın bırakıldı.'); }} />}
+                {tw ? <Small icon="twin" hi label="Seninki" onPress={() => router.push({ pathname: '/unsaid/[id]', params: { id: tw.id } })} />
+                  : <Small icon="twin" hi label="Bende de" onPress={() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'echo', h: h.id } })} />}
+              </View>
+            </View>
+          );
+        }) : <Empty text="Gökyüzünde okuduklarını burada yeniden bulursun." />)
+          : tab === 'in' ? (mine.length ? mine.map(e => {
           const rl = receivedLights(e, now());
           return (
             <View key={e.id} style={{ backgroundColor: C.fill1, borderRadius: 18, padding: 18, gap: 10 }}>
@@ -55,8 +72,8 @@ export default function Felt() {
                 <T style={{ fontSize: 20, lineHeight: 26, fontWeight: '500' }}>{h.t}</T>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
                   <LightChip label={LIGHT_LABEL[myLight(app, h.id) ?? 'anliyorum']} />
-                  {tw ? <Small icon="twin" label="Seninki" onPress={() => router.push({ pathname: '/unsaid/[id]', params: { id: tw.id } })} />
-                    : <Small icon="twin" label="Bende de" onPress={() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'echo', h: h.id } })} />}
+                  {tw ? <Small icon="twin" hi label="Seninki" onPress={() => router.push({ pathname: '/unsaid/[id]', params: { id: tw.id } })} />
+                    : <Small icon="twin" hi label="Bende de" onPress={() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'echo', h: h.id } })} />}
                   <Small label="Geri al" onPress={() => unlight(h.id)} />
                 </View>
               </View>
@@ -66,10 +83,11 @@ export default function Felt() {
     </View>
   );
 }
-function Small({ icon, label, onPress }: { icon?: 'twin'; label: string; onPress(): void }) {
+/** a small action; `hi` is the lit-up lavender of "Bende de" */
+function Small({ icon, label, hi, onPress }: { icon?: 'twin' | 'sun'; label: string; hi?: boolean; onPress(): void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => { tick(); onPress(); }} style={({ pressed }) => ({ minHeight: 38, paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.fill1, flexDirection: 'row', alignItems: 'center', gap: 6, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      {icon && <Icon name={icon} size={14} color={C.ink2} />}<T style={{ fontSize: 14, fontWeight: '500', color: C.ink2 }}>{label}</T>
+    <Pressable accessibilityRole="button" onPress={() => { tick(); onPress(); }} style={({ pressed }) => ({ minHeight: 38, paddingHorizontal: 14, borderRadius: 10, backgroundColor: hi ? 'rgba(190,180,255,0.14)' : C.fill1, borderWidth: hi ? 1 : 0, borderColor: 'rgba(200,190,255,0.45)', flexDirection: 'row', alignItems: 'center', gap: 6, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      {icon && <Icon name={icon} size={14} color={hi ? '#fff' : C.ink2} />}<T style={{ fontSize: 14, fontWeight: '500', color: hi ? '#fff' : C.ink2 }}>{label}</T>
     </Pressable>
   );
 }

@@ -29,7 +29,7 @@ export type MapRef = {
 
 type Props = {
   placed: Placed[];
-  regions: { key: string; label: string; empty: boolean }[];
+  regions: { key: string; label: string; empty: boolean; locked?: boolean }[];
   past: boolean;
   start: HCam | null;
   reading: string | null;
@@ -61,7 +61,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
   useImperativeHandle(ref, () => ({
     fly: r => { const c = REGION_C[r]; if (c) animateTo(focusCam(c.x, c.y, regionZ())); },
     zoom: d => {
-      if (d === 'fit') { animateTo(focusCam(0, 0, Math.min(1, Math.max(HZMIN, Math.min(W, H - HT - HB) / 2350)))); return; }
+      if (d === 'fit') { animateTo(focusCam(0, 0, Math.min(1, Math.max(HZMIN, Math.min(W, H - HT - HB) / 3100)))); return; }
       const f = d === 'in' ? 1.4 : 1 / 1.4, cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * f)), px = W / 2, py = H / 2;
       const wx = (px - x.get()) / cz, wy = (py - y.get()) / cz; animateTo({ z: nz, x: px - wx * nz, y: py - wy * nz });
     },
@@ -149,7 +149,7 @@ function Nebula({ k, on }: { k: string; on: boolean }) {
 }
 
 /** region names float above each region and stay readable at every zoom */
-function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean }; z: SharedValue<number> }) {
+function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean; locked?: boolean }; z: SharedValue<number> }) {
   const c = REGION_C[r.key];
   const st = useAnimatedStyle(() => ({ transform: [{ translateX: -150 }, { scale: Math.max(13, Math.min(64, 11 / z.get())) / 13 }] }));
   return (
@@ -157,6 +157,7 @@ function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - 360 - 10, width: 300, alignItems: 'center', transformOrigin: 'center' }, st]}>
         <T style={{ fontSize: 13, fontWeight: '300', letterSpacing: 1.6, color: C.ink3 }}>{r.label.toLocaleUpperCase('tr-TR')}</T>
       </Animated.View>
+      {r.locked && <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 14, top: c.y - 14, opacity: 0.45 }}><Icon name="lock" size={28} color={C.ink3} /></View>}
       {r.empty && <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 12, top: c.y - 12, opacity: 0.4 }}><Icon name="check" size={24} color={C.ink3} /></View>}
     </>
   );

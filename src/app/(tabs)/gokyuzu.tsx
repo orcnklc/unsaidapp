@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  REGIONS, THEME_LABEL, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  NEAR, REGIONS, THEME_LABEL, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   POOL_BY_ID,
 } from '../../domain/human.ts';
 import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
@@ -41,7 +41,8 @@ export default function Gokyuzu() {
   const [pastRead, setPastRead] = useState<Set<string>>(new Set());
   const [region, setRegion] = useState<string | null>(null);
   const [pill, setPill] = useState(false);
-  const [sheet, setSheet] = useState<null | 'intro' | 'release' | { report: string }>(null);
+  const [sheet, setSheet] = useState<null | 'intro' | 'release' | 'near' | { report: string }>(null);
+  const nearOn = app.settings.near === true;
   const [streaks, setStreaks] = useState<{ k: number; x: number; y: number }[]>([]);
   const [start, setStart] = useState<HCam | null>(app.human.cam);
   const [mapKey, setMapKey] = useState(0);
@@ -78,16 +79,16 @@ export default function Gokyuzu() {
     const out: Placed[] = [];
     if (past) {
       const pk = pastPick(past.key);
-      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (pk[k] || []).forEach((id, i) => { if ((id === reading || !pastRead.has(id)) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (pk[k] || []).forEach((id, i) => { if ((id === reading || !pastRead.has(id)) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
       return out;
     }
-    for (const k of ['yeni', ...REGIONS.map(r => r[0])]) (filled.H.slots[k] || []).forEach((id, i) => { if (id && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+    for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { if (id && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
     pool.filter(h => h.mine).forEach((h, i) => { const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' }); });
     return out;
-  }, [past, pastRead, reading, filled.H.slots, pool]);
+  }, [past, pastRead, reading, filled.H.slots, pool, nearOn]);
   const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni gelenler'] as [string, string], ...REGIONS].map(([key, label]) => ({
-    key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean),
-  })), [past, filled.H.slots]);
+    key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean) && (key !== NEAR || nearOn), locked: key === NEAR && !nearOn,
+  })), [past, filled.H.slots, nearOn]);
 
   /* ---------- comets: now and then a new Unsaid is born in "Yeni gelenler" ---------- */
   const comet = useCallback(() => {
@@ -199,7 +200,7 @@ export default function Gokyuzu() {
             </View>
           )}
         </View>
-        {!past && <Themes current={region} onPick={k => { tick(); map.current?.fly(k); }} />}
+        {!past && <Themes current={region} nearOn={nearOn} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else map.current?.fly(k); }} />}
       </View>
 
       {pill && !past && (
@@ -250,6 +251,21 @@ export default function Gokyuzu() {
           <Btn title="Anladım" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} />
         </Sheet>
       )}
+      {sheet === 'near' && (
+        <Sheet onClose={() => setSheet(null)} label="Yakınımdakiler">
+          <SheetHead title="Yakınımdakiler" sub="Etrafındaki insanların bıraktıkları." onClose={() => setSheet(null)} />
+          <View style={{ gap: 16, marginBottom: 18 }}>
+            <Feat icon="pin" title="Kabaca, şehrin kadar" sub="Kesin konumun hiçbir yere gitmez." />
+            <Feat icon="user" title="Yine profil yok" sub="Kim olduğu değil, sadece yakında olduğu." />
+            <Feat icon="clock" title="Gecikmeli gelir" sub="Yazılar birkaç saat sonra, karışık sırayla düşer." />
+            <Feat icon="info" title="Demo" sub="Şimdilik örnek yazılar; konum istenmez." />
+          </View>
+          <View style={{ gap: 10 }}>
+            <Btn title="Aç" icon="pin" onPress={() => { setApp(a => ({ ...a, settings: { ...a.settings, near: true } })); setSheet(null); feel('success'); setTimeout(() => map.current?.fly(NEAR), 250); }} />
+            <Btn title="Şimdi değil" kind="secondary" onPress={() => setSheet(null)} />
+          </View>
+        </Sheet>
+      )}
       {sheet === 'release' && (
         <Sheet onClose={() => setSheet(null)} label="Hangisini bırakacaksın?">
           <SheetHead title="Hangisi?" onClose={() => setSheet(null)} />
@@ -282,17 +298,20 @@ export default function Gokyuzu() {
   );
 }
 
-function Feat({ icon, title }: { icon: IconName; title: string }) {
+function Feat({ icon, title, sub }: { icon: IconName; title: string; sub?: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
       <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.fill1, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={18} /></View>
-      <T style={{ fontSize: 18, fontWeight: '600', letterSpacing: -0.27 }}>{title}</T>
+      <View style={{ flex: 1 }}>
+        <T style={{ fontSize: 18, fontWeight: '600', letterSpacing: -0.27 }}>{title}</T>
+        {!!sub && <T style={{ fontSize: 14, color: C.ink2, marginTop: 2 }}>{sub}</T>}
+      </View>
     </View>
   );
 }
 
 /** Yeni + the six regions; the one you are in is lit */
-function Themes({ current, onPick }: { current: string | null; onPick(k: string): void }) {
+function Themes({ current, nearOn, onPick }: { current: string | null; nearOn: boolean; onPick(k: string): void }) {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const xs = useRef<Record<string, number>>({});
   useEffect(() => { if (current && xs.current[current] !== undefined) ref.current?.scrollTo({ x: Math.max(0, xs.current[current] - 120), animated: true }); }, [current]);
@@ -303,7 +322,10 @@ function Themes({ current, onPick }: { current: string | null; onPick(k: string)
         return (
           <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onLayout={e => { xs.current[k] = e.nativeEvent.layout.x; }} onPress={() => onPick(k)}
             style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 9, justifyContent: 'center', backgroundColor: on ? 'rgba(255,255,255,0.14)' : C.fill1 }}>
-            <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{l}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {k === NEAR && <Icon name={nearOn ? 'pin' : 'lock'} size={12} color={on ? '#fff' : C.ink2} />}
+              <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{l}</T>
+            </View>
           </Pressable>
         );
       })}
