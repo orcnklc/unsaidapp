@@ -1,5 +1,7 @@
-# Every push to main publishes an update that the installed development build can open.
-# Source: https://docs.expo.dev/eas/workflows/examples/publish-preview-update/
+# Every push to main publishes an update:
+# - to the `main` branch, which the development build can open (shake → Extensions → main)
+# - to the `preview` channel, which the preview build downloads by itself on launch
+# Source: https://docs.expo.dev/eas/workflows/syntax/ (update job)
 name: Publish preview update
 
 on:
@@ -7,8 +9,14 @@ on:
     branches: ['main']
 
 jobs:
-  publish_preview_update:
-    name: Publish preview update
+  publish_dev_update:
+    name: Update for the development build
     type: update
     params:
-      branch: ${{ github.ref_name || 'test' }}
+      branch: main
+
+  publish_preview_update:
+    name: Update for the preview build
+    type: update
+    params:
+      channel: preview

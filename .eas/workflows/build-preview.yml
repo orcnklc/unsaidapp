@@ -1,0 +1,16 @@
+# Builds the installable preview app for iPhone in Expo's cloud.
+# Triggered by pushing to the `build-preview` branch, so no computer is needed.
+# Source: https://docs.expo.dev/eas/workflows/syntax/ (build job)
+name: Build preview (iOS)
+
+on:
+  push:
+    branches: ['build-preview']
+
+jobs:
+  build_ios_preview:
+    name: Build iOS preview
+    type: build
+    params:
+      platform: ios
+      profile: preview
