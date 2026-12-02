@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useStore } from '../state/store';
-import { todayPrompt } from '../domain/rules.ts';
+import { todayPrompt, uid } from '../domain/rules.ts';
 import { C, R } from '../ui/theme';
 
 /** The writing sheet: only close and Bitti above the text. Where it goes is decided after. */
 export default function Compose() {
-  const { createDraft } = useStore();
+  const { createDraft, now } = useStore();
+  const draft = () => createDraft([{ id: uid(), type: 'text', text }]);
   const [text, setText] = useState('');
   const empty = !text.trim();
-  const done = () => { if (empty) return; const u = createDraft(text); router.replace(`/decide/${u.id}`); };
-  const close = () => { if (!empty) createDraft(text); router.back(); };
+  const done = () => { if (empty) return; const u = draft(); router.replace(`/decide/${u.id}`); };
+  const close = () => { if (!empty) draft(); router.back(); };
   return (
     <View style={{ flex: 1, backgroundColor: C.sheet, paddingHorizontal: 18, paddingTop: 18 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48 }}>
@@ -22,7 +23,7 @@ export default function Compose() {
           <Text style={{ color: '#0B0B12', fontWeight: '600', fontSize: 15 }}>Bitti</Text>
         </Pressable>
       </View>
-      <TextInput autoFocus multiline value={text} onChangeText={setText} placeholder={todayPrompt(Date.now())} placeholderTextColor="rgba(255,255,255,0.32)"
+      <TextInput autoFocus multiline value={text} onChangeText={setText} placeholder={todayPrompt(now())} placeholderTextColor="rgba(255,255,255,0.32)"
         style={{ flex: 1, color: C.ink, fontSize: 21, lineHeight: 29, textAlignVertical: 'top', paddingTop: 12, outlineWidth: 0 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingVertical: 10 }}>
         <Text style={{ color: C.ink3, fontSize: 12 }}>● Yalnızca sen</Text>

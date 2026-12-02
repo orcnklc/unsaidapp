@@ -21,11 +21,11 @@ export function Sky() {
   const st = useSharedValue({ last: -1e9, travel: 0, pic: null as SkPicture | null });
 
   const picture = useDerivedValue(() => {
-    const t = clock.value, s = st.value;
+    const t = clock.get(), s = st.get();
     if (s.pic && t - s.last < 32) return s.pic;
     const dt = Math.min(3, (t - s.last) / 16.7) || 1;
     let travel = s.travel;
-    if (!still) { travel += (warp.value + 0.00022) * dt; warp.value = warp.value * 0.935; }
+    if (!still) { const w = warp.get(); travel += (w + 0.00022) * dt; warp.set(w * 0.935); }
     const pic = createPicture(canvas => {
       const paint = Skia.Paint(); paint.setAntiAlias(true);
       const p: Painter = {
@@ -43,10 +43,10 @@ export function Sky() {
           canvas.drawLine(x, y, tx, ty, g);
         },
       };
-      const gv = galaxy.value;
-      drawSky(p, t, W, H, field, travel, cam.value, gv, gv ? gals[gv.kind] : null, still);
+      const gv = galaxy.get();
+      drawSky(p, t, W, H, field, travel, cam.get(), gv, gv ? gals[gv.kind] : null, still);
     }, { width: W, height: H });
-    st.value = { last: t, travel, pic };
+    st.set({ last: t, travel, pic });
     return pic;
   });
 

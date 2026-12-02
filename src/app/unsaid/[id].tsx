@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
-import { canSeeContent, isSealed, open, sealReady, textOf } from '../../domain/rules.ts';
+import { canSeeContent, isSealed, crack, sealReady, textOf } from '../../domain/rules.ts';
 import { Btn, Muted, Star } from '../../ui/kit';
 import { C } from '../../ui/theme';
 
@@ -10,10 +10,10 @@ const fmt = (t: number) => new Date(t).toLocaleString('tr-TR', { day:'numeric', 
 
 export default function UnsaidScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { get, update } = useStore();
+  const { get, update, now: clock } = useStore();
   const u = get(id);
   if (!u) return null;
-  const now = Date.now();
+  const now = clock();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
       <View style={{ paddingHorizontal: 16, height: 52, flexDirection: 'row', alignItems: 'center' }}>
@@ -26,13 +26,13 @@ export default function UnsaidScreen() {
           <Star size={12} glow={34} />
           <Text style={{ color: C.ink, fontSize: 26, fontWeight: '300' }}>{sealReady(u, now) ? 'Zamanı geldi' : 'Mühürlü'}</Text>
           <Muted>{u.sealedUntil ? fmt(u.sealedUntil) : ''}</Muted>
-          {sealReady(u, now) && <Btn title="Aç" onPress={() => update(open(u, Date.now()))} style={{ alignSelf: 'stretch' }} />}
+          {sealReady(u, now) && <Btn title="Aç" onPress={() => update(crack(u, clock()))} style={{ alignSelf: 'stretch' }} />}
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 22, gap: 16 }}>
           <Muted>{fmt(u.createdAt)}</Muted>
           {canSeeContent(u) && <Text style={{ color: C.ink, fontSize: 28, lineHeight: 36, fontWeight: '300' }}>{textOf(u)}</Text>}
-          {u.reminderAt && <Muted>{`Hatırlatma · ${fmt(u.reminderAt)}`}</Muted>}
+          {u.reminder?.state === 'scheduled' && <Muted>{`Hatırlatma · ${fmt(u.reminder.at)}`}</Muted>}
           {u.state === 'draft' && <Muted>Bu bir taslak. Düzenleme sonraki adımda geliyor.</Muted>}
         </ScrollView>
       )}

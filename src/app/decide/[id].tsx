@@ -10,12 +10,12 @@ import { C } from '../../ui/theme';
 /** After Bitti: where does it go? Every choice lands you back in your universe. */
 export default function Decide() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { get, update, remove } = useStore();
+  const { get, update, remove, now: clock } = useStore();
   const u = get(id);
   const [mode, setMode] = useState<'main' | 'seal' | 'remind' | 'forget'>('main');
   if (!u) return null;
   const home = () => router.dismissTo('/');
-  const now = Date.now();
+  const now = clock();
   const t = textOf(u);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', paddingHorizontal: 22 }}>
@@ -46,7 +46,7 @@ export default function Decide() {
           <Text style={{ color: C.ink, fontSize: 18, fontWeight: '600' }}>Ne zamana kadar?</Text>
           <Text style={{ color: C.ink3 }}>O güne kadar sen de açamazsın. Erken açılmaz.</Text>
           {[[1, '1 gün'], [7, '7 gün'], [30, '30 gün']].map(([d, l]) => (
-            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(seal(u, now + Number(d) * DAY, now)); home(); }} />
+            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(seal(u, now + Number(d) * DAY, now, { remind: true })); home(); }} />
           ))}
           <Btn title="Vazgeç" kind="secondary" onPress={() => setMode('main')} />
         </View>
@@ -55,7 +55,7 @@ export default function Decide() {
         <View style={{ gap: 10, paddingBottom: 18 }}>
           <Text style={{ color: C.ink, fontSize: 18, fontWeight: '600' }}>Sana ne zaman hatırlatalım?</Text>
           {[[1, 'Yarın'], [7, '1 hafta sonra']].map(([d, l]) => (
-            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(remind(keep(u, now), now + Number(d) * DAY, now)); home(); }} />
+            <Btn key={l} title={String(l)} kind="secondary" onPress={() => { update(remind(u, now + Number(d) * DAY, now)); home(); }} />
           ))}
           <Btn title="Vazgeç" kind="secondary" onPress={() => setMode('main')} />
         </View>

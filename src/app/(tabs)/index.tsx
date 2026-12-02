@@ -19,8 +19,8 @@ export default function Evren() {
 
   // your galaxy glows behind the board only once there is something in it
   useFocusEffect(useCallback(() => {
-    galaxy.value = items.length && view === 'board' ? { kind: 'me', x: cx, y: cy, z: 0.34, a: 1 } : null;
-    return () => { galaxy.value = null; };
+    galaxy.set(items.length && view === 'board' ? { kind: 'me', x: cx, y: cy, z: 0.34, a: 1 } : null);
+    return () => galaxy.set(null);
   }, [items.length, view, cx, cy, galaxy]));
 
   return (

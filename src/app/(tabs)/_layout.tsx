@@ -4,8 +4,8 @@ import { sealReady } from '../../domain/rules.ts';
 import { TabBar } from '../../ui/TabBar';
 
 export default function TabsLayout() {
-  const { items } = useStore();
-  const ready = items.some(u => sealReady(u, Date.now()));
+  const { items, now } = useStore();
+  const ready = items.some(u => sealReady(u, now()));
   return (
     <Tabs tabBar={p => <TabBar {...p} dot={ready ? 'zaman' : undefined} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' }, animation: 'fade' }}>

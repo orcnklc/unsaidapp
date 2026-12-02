@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Muted, Star, Title } from '../../ui/kit';
-import { C } from '../../ui/theme';
 
 export default function Gokyuzu() {
   return (

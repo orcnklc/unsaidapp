@@ -1,37 +1,76 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Block, Unsaid } from '../domain/types.ts';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { AppState, Block, Unsaid } from '../domain/types.ts';
 import * as rules from '../domain/rules.ts';
 import { repo } from '../data/repo';
 
+/** v3's `S`, split in two: the Unsaids (one row each) and the rest of the app state (one row). */
 interface Store {
   ready: boolean;
   items: Unsaid[];
+  app: AppState;
+  /** the app's clock: real time plus the demo offset from Sen */
+  now(): number;
   get(id: string): Unsaid | undefined;
-  createDraft(text: string): Unsaid;
+  /** a new draft with the next place in your universe */
+  createDraft(blocks: Block[], o?: Partial<Unsaid>): Unsaid;
   update(u: Unsaid): void;
+  updateMany(list: Unsaid[]): void;
   remove(id: string): void;
+  setApp(fn: (a: AppState) => AppState): void;
+  clearAll(): Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Unsaid[]>([]);
+  const [app, setAppState] = useState<AppState>(rules.defaultApp);
   const [ready, setReady] = useState(false);
-  useEffect(() => { repo.all().then(list => { setItems(list); setReady(true); }); }, []);
+  const appRef = useRef(app);
 
-  const update = useCallback((u: Unsaid) => {
-    setItems(prev => [u, ...prev.filter(x => x.id !== u.id)]);
-    void repo.put(u);
+  useEffect(() => {
+    void (async () => {
+      const raw = await repo.all();
+      const list = raw.map((r, i) => rules.upgradeUnsaid(r, i));
+      // save back anything that was stored in an older shape
+      list.forEach((u, i) => { if (JSON.stringify(u) !== JSON.stringify(raw[i])) void repo.put(u); });
+      const storedApp = await repo.getApp();
+      const a = rules.upgradeApp(storedApp);
+      // never hand out a spiral slot that is already taken
+      if (!storedApp || a.seq < list.length) { a.seq = Math.max(a.seq, list.length); if (!storedApp) a.onboarded = list.length > 0; void repo.putApp(a); }
+      appRef.current = a; setItems(list); setAppState(a); setReady(true);
+    })();
   }, []);
-  const remove = useCallback((id: string) => { setItems(prev => prev.filter(x => x.id !== id)); void repo.remove(id); }, []);
-  const createDraft = useCallback((text: string) => {
-    const blocks: Block[] = [{ id: rules.uid(), type: 'text', text }];
-    const u = rules.newUnsaid(Date.now(), blocks);
-    update(u);
-    return u;
-  }, [update]);
 
-  const value = useMemo<Store>(() => ({ ready, items, get: id => items.find(x => x.id === id), createDraft, update, remove }), [ready, items, createDraft, update, remove]);
+  const now = useCallback(() => Date.now() + (appRef.current.clockOffset || 0), []);
+  const setApp = useCallback((fn: (a: AppState) => AppState) => {
+    const next = fn(appRef.current); appRef.current = next; setAppState(next); void repo.putApp(next);
+  }, []);
+  const updateMany = useCallback((list: Unsaid[]) => {
+    if (!list.length) return;
+    const ids = new Set(list.map(u => u.id));
+    setItems(prev => {
+      const known = new Set(prev.map(x => x.id));
+      return [...prev.map(x => list.find(u => u.id === x.id) ?? x), ...list.filter(u => !known.has(u.id))];
+    });
+    list.forEach(u => { if (ids.has(u.id)) void repo.put(u); });
+  }, []);
+  const update = useCallback((u: Unsaid) => updateMany([u]), [updateMany]);
+  const remove = useCallback((id: string) => { setItems(prev => prev.filter(x => x.id !== id)); void repo.remove(id); }, []);
+  const createDraft = useCallback((blocks: Block[], o: Partial<Unsaid> = {}) => {
+    const t = now();
+    const { u, app: a } = rules.newUnsaid(appRef.current, t, o);
+    const d = rules.withDraft(u, blocks, t);
+    setApp(() => a); update(d);
+    return d;
+  }, [now, setApp, update]);
+  const clearAll = useCallback(async () => {
+    await repo.clear(); const a = rules.defaultApp(); appRef.current = a; setAppState(a); setItems([]);
+  }, []);
+
+  const value = useMemo<Store>(() => ({
+    ready, items, app, now, get: id => items.find(x => x.id === id), createDraft, update, updateMany, remove, setApp, clearAll,
+  }), [ready, items, app, now, createDraft, update, updateMany, remove, setApp, clearAll]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

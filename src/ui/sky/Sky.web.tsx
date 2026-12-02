@@ -38,10 +38,10 @@ export function Sky() {
       raf = requestAnimationFrame(frame);
       if (t - last < 30) return;
       const dt = Math.min(3, (t - last) / 16.7) || 1; last = t;
-      if (!still) { travel += (warp.value + 0.00022) * dt; warp.value = warp.value * 0.935; }
+      if (!still) { const w = warp.get(); travel += (w + 0.00022) * dt; warp.set(w * 0.935); }
       ctx.globalAlpha = 1; ctx.fillStyle = '#050509'; ctx.fillRect(0, 0, W, H);
-      const gv = galaxy.value;
-      drawSky(p, t, W, H, field, travel, cam.value, gv, gv ? gals[gv.kind] : null, still);
+      const gv = galaxy.get();
+      drawSky(p, t, W, H, field, travel, cam.get(), gv, gv ? gals[gv.kind] : null, still);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
