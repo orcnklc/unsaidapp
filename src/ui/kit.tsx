@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Pressable, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
 import { Icon } from './Icon';
 import type { IconName } from './iconPaths';
 import { C, F, R } from './theme';
+import { feel } from './feel';
 
 const weightFont: Record<string, string> = { '300': F.light, '400': F.regular, normal: F.regular, '500': F.medium, '600': F.semibold, '700': F.bold, bold: F.bold };
 
@@ -15,7 +15,8 @@ export function T({ style, ...p }: TextProps) {
   return <Text {...p} style={[{ color: C.ink, fontSize: 17, fontFamily: fam }, flat, { fontFamily: fam, fontWeight: undefined }]} />;
 }
 
-export const tick = () => { void Haptics.selectionAsync().catch(() => {}); };
+/** v3's feel('tick'): a soft click and a light touch on every button */
+export const tick = () => feel('tick');
 
 export function Btn({ title, kind = 'primary', icon, onPress, disabled, style }: { title: string; kind?: 'primary' | 'secondary' | 'danger'; icon?: IconName; onPress?: PressableProps['onPress']; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
   const bg = kind === 'primary' ? C.white : kind === 'danger' ? 'rgba(255,92,92,0.14)' : C.fill1;

@@ -4,7 +4,6 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, 
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { useStore } from '../../state/store';
 import type { Block, Unsaid } from '../../domain/types.ts';
 import { addVersion, blocksEmpty, curVersion, keep, nonEmpty, sig, uid } from '../../domain/rules.ts';
@@ -14,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Btn, Chip, IconBtn } from '../../ui/kit';
 import { EASE } from '../../ui/motion';
+import { feel } from '../../ui/feel';
 import { BlockEditor, ensureTrailingText, withAdded, type EditorRef } from '../../ui/media/BlockEditor';
 import { DrawScreen } from '../../ui/media/DrawScreen';
 import { pickPhoto } from '../../ui/media/pickPhoto';
@@ -96,7 +96,7 @@ export default function Write() {
       router.back(); hud('layers', `Sürüm ${curVersion(next).seq} kaydedildi`); return;
     }
     persist();
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    feel('whoosh');
     Keyboard.dismiss();
     const target = uRef.current; if (!target) return;
     // v3: a letter to your future self is kept and goes straight to sealing (30 days preselected)

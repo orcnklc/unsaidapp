@@ -10,10 +10,12 @@ import Animated, {
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Svg, { Polyline } from 'react-native-svg';
 import type { Unsaid } from '../../domain/types.ts';
-import { activeGrants, clamp, entryLabel, hash, isSealed, pearlSize, sealReady } from '../../domain/rules.ts';
+import { activeGrants, blocksOf, clamp, entryLabel, hash, isSealed, kindOf, pearlSize, sealReady } from '../../domain/rules.ts';
 import { fmtD, fmtShort } from '../../domain/format.ts';
 import { Icon } from '../Icon';
 import { Pearl } from '../Pearl';
+import { Image } from 'expo-image';
+import { uriOf } from '../../data/assets';
 import { T } from '../kit';
 import { useSky } from '../sky/SkyContext';
 import { C } from '../theme';
@@ -21,6 +23,7 @@ import { TOP, ZMAX, ZMIN, defaultCam, fitCam, galaxyScale, type Cam } from './ca
 
 import { CAM as EASE, EASE as SOFT, SPRING } from '../motion';
 import { useFX } from '../fx';
+import { feel } from '../feel';
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 /** the constellation draws itself once per app run */
 let constelDone = false;
@@ -35,10 +38,12 @@ type Props = {
   onCam(c: Cam): void;
   onHintSeen(): void;
   onToHuman(): void;
+  /** Sen → Fotoğraf önizlemesi */
+  photoPreviews?: boolean;
 };
 
 /** v3's board: your Unsaids on a spiral in your own galaxy. Drag to travel, pinch to zoom, hold a star to move it. */
-export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHintSeen, onToHuman }: Props) {
+export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHintSeen, onToHuman, photoPreviews }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const reduce = useReducedMotion();
   const sky = useSky();
@@ -160,7 +165,7 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
         <View style={StyleSheet.absoluteFill} accessibilityLabel="Kişisel Alan. Sürükleyerek gezin, iki parmakla yakınlaştır, bir Unsaid’i taşımak için basılı tut.">
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             <Constellation list={sorted} z={z} />
-            {list.map(u => <Obj key={u.id} u={u} now={now} z={z} diving={diving} settle={landing?.id === u.id && !reduce} onOpen={open} onMove={onMove} />)}
+            {list.map(u => <Obj key={u.id} u={u} now={now} z={z} diving={diving} settle={landing?.id === u.id && !reduce} preview={!!photoPreviews} onOpen={open} onMove={onMove} />)}
           </Animated.View>
         </View>
       </GestureDetector>
@@ -221,7 +226,7 @@ function LandRing({ x, y, size: s0 }: { x: number; y: number; size: number }) {
 }
 
 /* ---------- one star ---------- */
-function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; settle: boolean; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
+function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid; now: number; z: SharedValue<number>; diving: SharedValue<string | null>; settle: boolean; preview: boolean; onOpen(u: Unsaid): void; onMove(id: string, pos: { x: number; y: number }): void }) {
   const land = useSharedValue(1);
   useEffect(() => { if (settle) { land.set(0); land.set(withTiming(1, { duration: 900, easing: SPRING })); } }, [settle, land]);
   const reduce = useReducedMotion();
@@ -248,7 +253,7 @@ function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: nu
     onUpdate: e => { 'worklet'; px.set(px.get() + e.changeX / z.get()); py.set(py.get() + e.changeY / z.get()); },
     onDeactivate: () => { 'worklet'; lifted.set(withTiming(0, { duration: 200 })); runOnJS(drop)(Math.round(px.get()), Math.round(py.get())); },
   });
-  function lift() { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
+  function lift() { feel('pop'); }
   function drop(nx: number, ny: number) { void Haptics.selectionAsync().catch(() => {}); onMove(u.id, { x: nx, y: ny }); }
   const g = useCompetingGestures(drag, tap);
 
@@ -267,9 +272,11 @@ function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: nu
   });
   const badges = useAnimatedStyle(() => ({ opacity: withTiming(z.get() < 0.5 ? 0 : 1, { duration: 300 }) }));
 
+  // v3: with photo previews on, a photo Unsaid shows its picture inside the star
+  const photo = preview && !sealed && kindOf(blocksOf(u)) === 'photo' ? uriOf(blocksOf(u)[0].assetId) : null;
   let title: string, sub: string;
   if (sealed) { title = ready ? 'Açılmaya hazır' : 'Mühürlü'; sub = u.sealedUntil ? fmtD(u.sealedUntil) : ''; }
-  else { title = entryLabel(u); sub = (u.state === 'draft' ? 'Taslak · ' : '') + fmtShort(u.createdAt) + (u.versions.length > 1 ? ` · ${u.versions.length} sürüm` : '') + (u.demo ? ' · örnek' : ''); }
+  else { title = photo ? 'Fotoğraf' : entryLabel(u); sub = (u.state === 'draft' ? 'Taslak · ' : '') + fmtShort(u.createdAt) + (u.versions.length > 1 ? ` · ${u.versions.length} sürüm` : '') + (u.demo ? ' · örnek' : ''); }
   const aria = sealed ? `Mühürlü Unsaid, ${ready ? 'açılmaya hazır' : `${fmtD(u.sealedUntil ?? 0)} tarihinde açılabilir`}` : `${u.state === 'draft' ? 'Taslak' : 'Gizli'}: ${title}`;
   const grants = activeGrants(u, now).length > 0;
   const rem = u.reminder?.state === 'scheduled';
@@ -280,6 +287,7 @@ function Obj({ u, now, z, diving, settle, onOpen, onMove }: { u: Unsaid; now: nu
       <GestureDetector gesture={g}>
         <Animated.View accessible accessibilityRole="button" accessibilityLabel={aria} style={[{ width: size, height: size }, float]}>
           <Pearl hue={u.hue} size={size} sealed={sealed} ready={ready} draft={u.state === 'draft'} />
+          {photo && <Image source={{ uri: photo }} contentFit="cover" style={{ position: 'absolute', left: size * 0.08, top: size * 0.08, width: size * 0.84, height: size * 0.84, borderRadius: size }} />}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, badges]}>
             {grants && <Moon />}
             {rem && <View style={[s.badge, { right: -4, top: -2 }]}><Icon name="bell" size={13} stroke={2} color={C.ink2} /></View>}

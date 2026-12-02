@@ -24,6 +24,7 @@ import { SealSheet } from '../../ui/sheets/SealSheet';
 import { useSky } from '../../ui/sky/SkyContext';
 import { C } from '../../ui/theme';
 import { SPRING } from '../../ui/motion';
+import { feel } from '../../ui/feel';
 
 type Act = 'd-keep' | 'd-seal' | 'd-share' | 'd-remind' | 'd-draft' | 'del';
 const DECIDE: { act: Act; icon: IconName; label: string; def?: boolean }[] = [
@@ -79,7 +80,7 @@ export default function Decide() {
     coreS.set(withSequence(withTiming(1.14, { duration: 382, easing: SPRING }), withTiming(1, { duration: 468, easing: SPRING })));
     shock.set(withTiming(1, { duration: 900, easing: Easing.bezier(0.2, 0.7, 0.3, 1) }));
     flash.set(withTiming(1, { duration: 600, easing: Easing.out(Easing.quad) }));
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    feel('pop');
     coreRef.current?.measureInWindow((x, y, w, h) => fx.burst('sparkle', x + w / 2, y + h / 2, { n: 22 }));
     setWait(false); setTimeout(startBreath, 900);
   }, [coreO, coreS, shock, flash, fx, startBreath]);
@@ -118,8 +119,8 @@ export default function Decide() {
     switch (a) {
       case 'd-keep': {
         const e = withPub(keep(u, now)); update(e);
-        if (pub && !reduce) { setLaunch(true); coreO.set(withTiming(0, { duration: 200 })); setTimeout(() => { landHome(e); hud('globe', 'Gökyüzüne bırakıldı'); }, 900); return; }
-        landHome(e); hud(pub ? 'globe' : 'lock', pub ? 'Gökyüzüne bırakıldı' : 'Gizli tutuldu'); return;
+        if (pub && !reduce) { feel('whoosh'); setLaunch(true); coreO.set(withTiming(0, { duration: 200 })); setTimeout(() => { landHome(e); hud('globe', 'Gökyüzüne bırakıldı'); }, 900); return; }
+        feel('success'); landHome(e); hud(pub ? 'globe' : 'lock', pub ? 'Gökyüzüne bırakıldı' : 'Gizli tutuldu'); return;
       }
       case 'd-seal': update(keep(u, now)); setSheet('seal'); return;
       case 'd-remind': update(withPub(keep(u, now))); setSheet('remind'); return;
@@ -146,7 +147,7 @@ export default function Decide() {
     const p = optPos(n);
     const fl = { duration: 350, easing: Easing.bezier(0.5, 0, 0.5, 1) };
     dx.set(withTiming(p.x - 8 - cx, fl)); dy.set(withTiming(p.y - 8 - cy, fl)); fly.set(withTiming(0, fl));
-    void Haptics.selectionAsync().catch(() => {});
+    feel('select');
     setTimeout(() => act(DECIDE[n].act), reduce ? 0 : 340);
   };
   const pan = usePanGesture({
@@ -219,17 +220,17 @@ export default function Decide() {
 
       {sheet === 'seal' && get(id) && (
         <SealSheet u={get(id)!} now={clock()} onClose={() => { setSheet(null); dx.set(withTiming(0)); dy.set(withTiming(0)); fly.set(withTiming(1)); }}
-          onSealed={e => { update(e); setSheet(null); landHome(e); hud('lock', 'Mühürlendi'); }} />
+          onSealed={e => { update(e); setSheet(null); feel('seal'); landHome(e); hud('lock', 'Mühürlendi'); }} />
       )}
       {sheet === 'remind' && get(id) && (
         <RemindSheet u={get(id)!} now={clock()} onClose={() => { setSheet(null); dx.set(withTiming(0)); dy.set(withTiming(0)); fly.set(withTiming(1)); }}
-          onSet={e => { update(e); setSheet(null); landHome(e); hud('bell', 'Hatırlatma kuruldu'); }} />
+          onSet={e => { update(e); setSheet(null); feel('success'); landHome(e); hud('bell', 'Hatırlatma kuruldu'); }} />
       )}
       {sheet === 'del' && (
         <DeleteSheet onClose={() => { setSheet(null); dx.set(withTiming(0)); dy.set(withTiming(0)); fly.set(withTiming(1)); }}
           onConfirm={() => {
             setSheet(null); gone.current = true;
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            feel('release');
             coreRef.current?.measureInWindow((x, y, w, h) => fx.burst('rise', x + w / 2, y + h / 2, { n: 110, w: W * 0.8, h: 360 }));
             fade.set(withTiming(0, { duration: 700 }));
             setTimeout(() => { remove(u.id); ui.set({ dec: null }); router.dismissTo('/'); toast('Unutuldu'); }, reduce ? 0 : 700);

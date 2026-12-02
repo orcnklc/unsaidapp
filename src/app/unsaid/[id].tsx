@@ -18,6 +18,7 @@ import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Btn, Chip, Eyebrow, IconBtn, Opt, T, tick } from '../../ui/kit';
 import { EASE, SPRING } from '../../ui/motion';
+import { feel } from '../../ui/feel';
 import { Pearl } from '../../ui/Pearl';
 import { BlocksView } from '../../ui/media/Blocks';
 import { Sheet, SheetHead } from '../../ui/Sheet';
@@ -112,7 +113,7 @@ export default function Detail() {
   const notYet = (step: number, what: string) => toast(`${what} ${step}. adımda geliyor.`);
   const doCrack = () => {
     if (!ready) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    feel('open');
     const open = () => { update(crack(u, clock())); setAnim('reveal'); hud('unlock', 'Açıldı'); };
     if (reduce) { open(); return; }
     setCracking(true);
@@ -194,7 +195,7 @@ export default function Detail() {
         )}
         {sheet === 'seal' && (
           <SealSheet u={u} now={now} preset={sealParam} onClose={() => setSheet(null)}
-            onSealed={e => { update(e); setSheet(null); setAnim('closing'); hud('lock', 'Mühürlendi'); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }} />
+            onSealed={e => { update(e); setSheet(null); setAnim('closing'); hud('lock', 'Mühürlendi'); feel('seal'); }} />
         )}
         {sheet === 'remind' && (
           <RemindSheet u={u} now={now} onClose={() => setSheet(null)}
@@ -202,7 +203,7 @@ export default function Detail() {
         )}
         {sheet === 'del' && (
           <DeleteSheet onClose={() => setSheet(null)} onConfirm={() => {
-            setSheet(null); gone.current = true;
+            setSheet(null); gone.current = true; feel('release');
             fx.burst('rise', W / 2, H * 0.4, { n: 110, w: W * 0.9, h: 360 });
             enter.set(withTiming(0, { duration: reduce ? 0 : 700 }));
             setTimeout(() => { remove(u.id); router.back(); toast('Unutuldu'); }, reduce ? 0 : 700);

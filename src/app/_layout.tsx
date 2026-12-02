@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useFonts, Manrope_300Light, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StoreProvider } from '../state/store';
+import { StoreProvider, useStore } from '../state/store';
 import { applyLatestUpdate } from '../state/autoUpdate';
 import { Sky } from '../ui/sky/Sky';
 import { SkyProvider } from '../ui/sky/SkyContext';
@@ -14,6 +14,9 @@ import { C } from '../ui/theme';
 import { FeedbackProvider } from '../ui/feedback';
 import { FXProvider } from '../ui/fx';
 import { BannerHost } from '../ui/Banner';
+import { LockGate } from '../ui/LockGate';
+import { PortalHost } from '../ui/Portal';
+import { setSoundOn } from '../ui/feel';
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent' } };
 
@@ -41,9 +44,13 @@ export default function RootLayout() {
                 <Stack.Screen name="write/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="reflect/[id]" options={{ animation: 'none' }} />
                 <Stack.Screen name="search" />
+                <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
+            {fonts && <PortalHost />}
             {fonts && <BannerHost />}
+            {fonts && <Gates />}
+            <LockGate />
             </FXProvider>
             </FeedbackProvider>
             </ThemeProvider>
@@ -52,4 +59,12 @@ export default function RootLayout() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** First run shows the walkthrough; the sound setting follows the app state. */
+function Gates() {
+  const { ready, app } = useStore();
+  useEffect(() => { setSoundOn(app.settings.sound !== false); }, [app.settings.sound]);
+  useEffect(() => { if (ready && !app.onboarded) router.replace('/onboarding'); }, [ready, app.onboarded]);
+  return null;
 }

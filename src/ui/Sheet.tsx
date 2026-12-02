@@ -8,12 +8,14 @@ import { Icon } from './Icon';
 import type { IconName } from './iconPaths';
 import { IconBtn, T, tick } from './kit';
 import { C } from './theme';
+import { Portal } from './Portal';
 import { SPRING } from './motion';
 
 /** v3's bottom sheet: dimmed, slightly blurred backdrop; dark panel with a grabber. Tap outside to close. */
 export function Sheet({ children, onClose, label }: { children: ReactNode; onClose(): void; label: string }) {
   const insets = useSafeAreaInsets();
   return (
+    <Portal>
     <View style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: 'flex-end' }]} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={StyleSheet.absoluteFill}>
         <BlurView intensity={12} tint="dark" style={StyleSheet.absoluteFill} />
@@ -25,6 +27,7 @@ export function Sheet({ children, onClose, label }: { children: ReactNode; onClo
         <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 + insets.bottom }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </Animated.View>
     </View>
+    </Portal>
   );
 }
 

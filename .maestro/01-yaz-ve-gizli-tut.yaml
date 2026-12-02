@@ -4,6 +4,7 @@ tags: [core]
 ---
 - launchApp:
     clearState: true
+- runFlow: common/tanitimi-gec.yaml
 - extendedWaitUntil:
     visible: "Söylenemeyen ne var?"
     timeout: 20000

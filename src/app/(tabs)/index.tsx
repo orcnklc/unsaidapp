@@ -5,10 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { dayKey, todayPrompt } from '../../domain/rules.ts';
-import { seedDemo } from '../../domain/seed.ts';
-import { makeWav } from '../../domain/wav.ts';
-import { saveBytes } from '../../data/assets';
-import { useFeedback } from '../../ui/feedback';
+import { useSeed } from '../../state/useSeed';
 import { Board } from '../../ui/board/Board';
 import { EntryList } from '../../ui/EntryList';
 import { Icon } from '../../ui/Icon';
@@ -17,11 +14,10 @@ import { C } from '../../ui/theme';
 import { useSky } from '../../ui/sky/SkyContext';
 import { useUI } from '../../state/ui';
 
-const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Yerel saat'; } catch { return 'Yerel saat'; } })();
 
 /** Evren: your own galaxy (board) or the same Unsaids as a list. */
 export default function Evren() {
-  const { items, ready, app, setApp, update, updateMany, now: clock, get } = useStore();
+  const { items, ready, app, setApp, update, now: clock, get } = useStore();
   const insets = useSafeAreaInsets();
   const [headH, setHeadH] = useState(insets.top + 98);
   const now = clock();
@@ -32,11 +28,7 @@ export default function Evren() {
   useEffect(() => { if (view === 'list' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
   const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now) && quietUntil <= now;
   const open = (id: string) => router.push(`/unsaid/${id}`);
-  const { toast } = useFeedback();
-  const seed = async () => {
-    const voiceId = await saveBytes(makeWav(5), 'wav', 'audio/wav').catch(() => undefined);
-    const r = seedDemo(app, now, TZ, voiceId); updateMany(r.list); setApp(() => r.app); toast('Örnek Unsaid’ler eklendi.');
-  };
+  const seed = useSeed();
 
   const chrome = (
     <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
@@ -74,7 +66,7 @@ export default function Evren() {
           onMove={(id, pos) => { const u = get(id); if (u) update({ ...u, pos }); }}
           onCam={c => setApp(a => ({ ...a, camera: c }))}
           onHintSeen={() => setApp(a => ({ ...a, hintSeen: true }))}
-          onToHuman={() => router.navigate('/gokyuzu')} />
+          onToHuman={() => router.navigate('/gokyuzu')} photoPreviews={app.settings.photoPreviews} />
       )}
       {view === 'list' && <EntryList list={items} now={now} onOpen={open} top={headH} />}
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>

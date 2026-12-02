@@ -15,6 +15,7 @@ import { useFX } from '../ui/fx';
 import { Icon } from '../ui/Icon';
 import { T } from '../ui/kit';
 import { SPRING } from '../ui/motion';
+import { feel } from '../ui/feel';
 import { BlockEditor, ensureTrailingText, withAdded, type EditorRef } from '../ui/media/BlockEditor';
 import { DrawScreen } from '../ui/media/DrawScreen';
 import { pickPhoto } from '../ui/media/pickPhoto';
@@ -98,7 +99,7 @@ export default function Compose() {
     if (empty) { toast('Önce bir şey yaz ya da ekle.'); return; }
     if (timer.current) clearTimeout(timer.current);
     const u = persist(); if (!u) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    feel('whoosh');
     Keyboard.dismiss();
     const go = () => router.replace({ pathname: '/decide/[id]', params: { id: u.id, born: '1' } });
     if (reduce || !editor.current) { go(); return; }

@@ -1,0 +1,10 @@
+appId: com.orcnklc.unsaidapp
+---
+- extendedWaitUntil:
+    visible: "Yaz."
+    timeout: 20000
+- tapOn: "Geç"
+- extendedWaitUntil:
+    visible: "Başlamak için basılı tut"
+    timeout: 5000
+- longPressOn: "Başlamak için basılı tut"

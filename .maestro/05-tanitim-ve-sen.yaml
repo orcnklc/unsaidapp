@@ -1,0 +1,31 @@
+appId: com.orcnklc.unsaidapp
+name: Tanıtım adım adım → Sen ekranı → örnekler, dışa aktar, saat
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Yaz."
+    timeout: 20000
+- takeScreenshot: 05-tanitim-1
+- tapOn: "Devam"
+- assertVisible: "Sonra karar ver."
+- tapOn: "Devam"
+- assertVisible: "Mühürle."
+- tapOn: "Devam"
+- assertVisible: "Ya da göğe bırak."
+- takeScreenshot: 05-tanitim-4
+- tapOn: "Devam"
+- assertVisible: "unsaid."
+- longPressOn: "Başlamak için basılı tut"
+- extendedWaitUntil:
+    visible: "Söylenemeyen ne var?"
+    timeout: 8000
+- tapOn: "Sen"
+- assertVisible: "Demo saati"
+- takeScreenshot: 05-sen
+- tapOn: "Örnek Unsaid’leri ekle"
+- tapOn: "\\+1 gün"
+- tapOn: "Verilerini dışa aktar"
+- assertVisible: "Panoya kopyala"
+- takeScreenshot: 05-disa-aktar

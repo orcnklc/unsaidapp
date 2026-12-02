@@ -9,8 +9,10 @@ export type UIState = {
   quietUntil: number;
   /** the switch on the decision screen */
   dec: { id: string; pub: boolean } | null;
+  /** you opened the lock (Face ID) since the app last came to the front */
+  unlocked: boolean;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false };
 const subs = new Set<() => void>();
 
 export const ui = {

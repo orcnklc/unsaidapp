@@ -4,7 +4,6 @@ import Animated, { Easing, FadeIn, FadeOut, useAnimatedProps, useAnimatedStyle, 
 import { SPRING } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import * as Haptics from 'expo-haptics';
 import { PATHS, type IconName } from './iconPaths';
 import { T } from './kit';
 import { C } from './theme';
@@ -21,7 +20,6 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [t, setT] = useState<{ k: number; msg: string } | null>(null);
   const ht = useRef<ReturnType<typeof setTimeout> | null>(null), tt = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hud = useCallback((icon: IconName, text: string) => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (ht.current) clearTimeout(ht.current);
     setH({ k: Date.now(), icon, text }); ht.current = setTimeout(() => setH(null), 1650);
   }, []);
