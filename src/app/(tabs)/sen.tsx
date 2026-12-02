@@ -15,7 +15,7 @@ export default function Sen() {
         <Muted>{`Her şey bu cihazda. ${items.length} Unsaid.`}</Muted>
         <Muted>Açılışta kilit (Face ID) sonraki adımda geliyor.</Muted>
       </View>
-      <Muted>{`v${Constants.expoConfig?.version ?? '0'}`}</Muted>
+      <Muted>{`v${Constants.expoConfig?.version ?? '0'} · buluttan güncellendi ✓`}</Muted>
     </SafeAreaView>
   );
 }
