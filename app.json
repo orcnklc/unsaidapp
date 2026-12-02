@@ -2,7 +2,7 @@
   "expo": {
     "name": "Unsaid",
     "slug": "unsaidapp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -26,7 +26,37 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Ses kaydı eklemek için mikrofonunu kullanır. Kayıtlar yalnızca telefonunda kalır.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bir Unsaid'e fotoğraf eklemek için galerine erişir. Fotoğraflar yalnızca telefonunda kalır.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unsaid'ini yalnızca senin açabilmen için Face ID kullanır."
+        }
+      ],
+      "expo-sharing",
+      "expo-font",
+      "expo-image"
     ],
     "scheme": "unsaid",
     "backgroundColor": "#050509",
