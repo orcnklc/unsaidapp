@@ -1,13 +1,14 @@
 {
   "expo": {
     "name": "Unsaid",
-    "slug": "unsaid",
+    "slug": "unsaidapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.orcnklc.unsaidapp"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +17,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.orcnklc.unsaidapp"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -27,6 +29,18 @@
       "expo-sqlite"
     ],
     "scheme": "unsaid",
-    "backgroundColor": "#050509"
+    "backgroundColor": "#050509",
+    "owner": "orcnklc",
+    "extra": {
+      "eas": {
+        "projectId": "1826d5ad-23ed-4758-b90c-71bc40d42cd3"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/1826d5ad-23ed-4758-b90c-71bc40d42cd3"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }
