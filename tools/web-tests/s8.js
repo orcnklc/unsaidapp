@@ -36,7 +36,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
   await btn('Bildir ya da gizle').click(); await W(800); const hid = (await A()).human.seen.slice(-1)[0];
   await btn('Sadece gizle').click(); await W(900); ok('gizlendi', (await A()).human.hidden.includes(hid));
   await btn('Rastgele aç').click(); await W(1600); const echoId = (await A()).human.seen.slice(-1)[0];
-  await btn('Bende de').click(); await W(1500); await p.screenshot({ path: 'g_echo.png' });
+  await btn('Anlıyorum').click(); await W(900); await btn('Bende de: kendi sözünle yaz').click(); await W(1500); await p.screenshot({ path: 'g_echo.png' });
   ok('Bende de yazma ekranı', await p.getByText('Bende de · yalnızca sen').isVisible() && await p.locator('textarea').first().getAttribute('placeholder') === 'Seninki…');
   await p.keyboard.type('Ben de oradaydım.'); await W(400);
   await p.getByRole('switch', { name: /Ona da göster/ }).click(); await W(600);
@@ -46,7 +46,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
   await p.getByRole('tab', { name: 'Gökyüzü' }).click(); await W(2000);
   await btn('Gökyüzüne bırak').click(); await W(900); await p.screenshot({ path: 'g_release.png' });
   await p.getByRole('button', { name: /^Doğru kararı verip/ }).click(); await W(1500); await p.screenshot({ path: 'g_public.png' });
-  ok('Gökyüzüne bırak ekranı', await p.getByText('Herkes okuyabilir. Adın görünmez.').isVisible() && await btn('Gökyüzüne gönder').isDisabled());
+  ok('Gökyüzüne bırak ekranı', await p.getByText('Herkesin okuyabileceğini biliyorum.').isVisible() && await btn('Gökyüzüne gönder').isDisabled());
   await p.getByRole('checkbox').click(); await W(300); await btn('Gökyüzüne gönder').click(); await W(3800);
   const pubU = (await S()).find(u => u.versions[0] && JSON.stringify(u.versions[0].blocks).includes('Doğru kararı'));
   ok('gönderildi (incelemede)', pubU.public && pubU.public.state === 'pending');
