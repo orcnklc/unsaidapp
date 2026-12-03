@@ -23,6 +23,7 @@ import * as Linking from 'expo-linking';
 import { LIVE, SITE_URL } from '../../config';
 import { useSync } from '../../state/sync';
 import { findCell } from '../../net/near';
+import { track } from '../../net/usage';
 import { appleAvailable, currentAccount, deleteAccount, signInWithApple, type Account } from '../../net/account';
 
 function offsetLabel(ms: number) { const d = Math.floor(ms / DAY), h = Math.round((ms % DAY) / 3600e3); return [d ? d + ' gün' : '', h ? h + ' saat' : ''].filter(Boolean).join(' ') || 'birkaç dakika'; }
@@ -51,7 +52,7 @@ export default function Sen() {
     setBusy(true);
     try {
       const r = await signInWithApple();
-      if (r !== 'cancelled') { feel('success'); hud('lock', r === 'linked' ? 'Hesabın Apple’a bağlandı' : 'Apple ile girildi'); kick(); }
+      if (r !== 'cancelled') { track('apple_linked'); feel('success'); hud('lock', r === 'linked' ? 'Hesabın Apple’a bağlandı' : 'Apple ile girildi'); kick(); }
     } catch { toast('Şu an bağlanamadı. Biraz sonra yeniden dene.'); }
     finally { setBusy(false); loadAcct(); }
   };
@@ -113,7 +114,8 @@ export default function Sen() {
         <Card>
           <H3 icon="shield">Gizlilik</H3>
           <T style={{ fontSize: 13, color: C.ink2, marginTop: 6 }}>{LIVE ? 'Yazdıkların bu telefonda kalır. Sunucuya yalnızca gökyüzüne bıraktığın yazılar gider.' : 'Yalnızca bu cihazda. Şifreli değil.'}</T>
-          <SwitchRow title="Açılışta kilitle" sub="Uygulamadan çıkınca ekran kapanır, Face ID ile açılır." on={!!app.settings.lock} onChange={v => void lock(v)} last />
+          <SwitchRow title="Açılışta kilitle" sub="Uygulamadan çıkınca ekran kapanır, Face ID ile açılır." on={!!app.settings.lock} onChange={v => void lock(v)} last={!LIVE} />
+          {LIVE && <SwitchRow title="Kullanım verisi paylaş" sub="Unsaid’i iyileştirmek için isimsiz sayılar: hangi adımlara gelindiği. Yazdıkların, kim olduğun ve konumun asla." on={app.settings.usage !== false} onChange={v => set('usage', v)} last />}
         </Card>
 
         <Card pad={4}>

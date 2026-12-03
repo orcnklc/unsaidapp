@@ -11,6 +11,7 @@ import {
   thoughtById,
 } from '../../domain/human.ts';
 import { LIVE } from '../../config';
+import { track } from '../../net/usage';
 import { useSync } from '../../state/sync';
 import { findCell } from '../../net/near';
 import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
@@ -53,6 +54,7 @@ export default function Gokyuzu() {
   // the real sky: fetched when you come in, and now and then while you look
   useFocusEffect(useCallback(() => {
     if (!LIVE) return;
+    track('sky_open');
     void refreshSky();
     const t = setInterval(() => void refreshSky(), 90e3);
     return () => clearInterval(t);
@@ -140,6 +142,7 @@ export default function Gokyuzu() {
     setApp(a => (a.human.seen.includes(id) ? a : { ...a, human: { ...a.human, seen: [...a.human.seen, id] } }));
   };
   const openThought = (p: Placed) => {
+    if (!p.h.mine) track(app.human.seen.includes(p.h.id) ? 'thought_reread' : 'thought_read');
     setPick(false); setEnter('up'); setReading(p.h.id); markSeen(p.h.id); feel('pop');
     map.current?.focus(p.x, p.y);
   };
@@ -164,6 +167,7 @@ export default function Gokyuzu() {
     setTimeout(() => { setPick(false); setEnter('right'); setReading(nx); markSeen(nx); }, 300);
   };
   const light = (k: string) => {
+    track('light');
     if (!reading) return;
     const first = !myLight(app, reading);
     queue({ k: 'light', id: reading, kind: k });
@@ -179,6 +183,7 @@ export default function Gokyuzu() {
     setPick(false);
   };
   const random = () => {
+    track('random_open');
     const fresh2 = placed.filter(p => !p.h.mine && !(past ? pastRead.has(p.h.id) : app.human.seen.includes(p.h.id)));
     // live: when everything here is read, read ones open again
     const pool2 = fresh2.length || !LIVE || past ? fresh2 : placed.filter(p => !p.h.mine && p.h.id !== reading);

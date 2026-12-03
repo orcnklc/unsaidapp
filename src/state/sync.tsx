@@ -12,6 +12,7 @@ import { SkyRefused, fetchSky, myPosts, publishPost, sendEcho, sendOp, withdrawP
 import { useStore } from './store';
 import { installErrorReporting } from '../net/errors';
 import { findCell } from '../net/near';
+import { flushUsage, setUsageOn, track } from '../net/usage';
 
 setLiveMode(LIVE);
 if (LIVE) installErrorReporting();
@@ -58,7 +59,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!LIVE || !ready || !app.fresh || !app.onboarded || app.locAsked) return;
     setApp(a => ({ ...a, locAsked: true }));
-    void findCell(true).then(cell => { if (cell) setApp(a => ({ ...a, settings: { ...a.settings, near: true, cell } })); }).catch(() => {});
+    void findCell(true).then(cell => { track(cell ? 'location_yes' : 'location_no'); if (cell) setApp(a => ({ ...a, settings: { ...a.settings, near: true, cell } })); }).catch(() => {});
   }, [ready, app.fresh, app.onboarded, app.locAsked, setApp]);
 
   const refreshSky = useCallback(async () => {
@@ -156,6 +157,51 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const pendingKey = useMemo(() => items.map(u => `${u.id}:${u.public?.state ?? ''}:${u.public?.sid ? 1 : 0}:${u.public?.synced ?? ''}:${u.note && !u.note.sent ? 1 : 0}`).join('|'), [items]);
   useEffect(() => { if (!LIVE || !ready) return; const t = setTimeout(() => void catchUp(), 600); return () => clearTimeout(t); }, [pendingKey, ready, catchUp]);
 
+  /* isimsiz kullanım sayaçları: the switch in Sen, app opens, and sending every two minutes */
+  useEffect(() => { setUsageOn(app.settings.usage !== false); }, [app.settings.usage]);
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    track('app_open');
+    const t = setInterval(() => { if (RNAppState.currentState === 'active') void flushUsage(); }, 120e3);
+    const sub = RNAppState.addEventListener('change', s => { if (s === 'active') track('app_open'); else void flushUsage(); });
+    const first = setTimeout(() => void flushUsage(), 5000);
+    return () => { clearInterval(t); clearTimeout(first); sub.remove(); };
+  }, [ready]);
+  // the steps people reach, read off how their Unsaids change (never what is in them)
+  const seenItems = useRef<Map<string, Shape> | null>(null);
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    const next = new Map(items.map(u => [u.id, shapeOf(u)]));
+    const before = seenItems.current; seenItems.current = next;
+    if (!before) return;
+    const keptBefore = [...before.values()].filter(s => s.kept).length;
+    for (const [id, s] of next) {
+      const b = before.get(id);
+      if (s.kept && !b?.kept) track(keptBefore === 0 ? 'first_unsaid' : 'unsaid_kept');
+      if (b?.kept && s.versions > b.versions) track('unsaid_edited');
+      if (s.sealed && !b?.sealed) track('sealed');
+      if (s.reminder && !b?.reminder) track('reminder_set');
+      if (s.photo > (b?.photo ?? 0)) track('photo_added');
+      if (s.voice > (b?.voice ?? 0)) track('voice_added');
+      if (s.drawing > (b?.drawing ?? 0)) track('drawing_added');
+      if (s.pub && !b?.pub) track('sky_post');
+      if (s.shares > (b?.shares ?? 0)) track('send_created');
+      if (s.notes > (b?.notes ?? 0)) track('note_added');
+    }
+    for (const id of before.keys()) if (!next.has(id)) track('unsaid_deleted');
+  }, [items, ready]);
+
   const value = useMemo<Sync>(() => ({ skyVersion, online, refreshSky, kick: () => void catchUp(), queue }), [skyVersion, online, refreshSky, catchUp, queue]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+type Shape = { kept: boolean; versions: number; sealed: boolean; reminder: boolean; photo: number; voice: number; drawing: number; pub: boolean; shares: number; notes: number };
+function shapeOf(u: Unsaid): Shape {
+  const blocks = [...(u.versions.at(-1)?.blocks ?? []), ...(u.draft ?? [])];
+  const n = (t: string) => blocks.filter(b => b.type === t).length;
+  return {
+    kept: u.versions.length > 0, versions: u.versions.length, sealed: !!u.sealedUntil, reminder: u.reminder?.state === 'scheduled',
+    photo: n('photo'), voice: n('voice'), drawing: n('drawing'),
+    pub: !!u.public && ['pending', 'published'].includes(u.public.state), shares: u.shares.length, notes: u.reflections.length,
+  };
 }

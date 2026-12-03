@@ -120,6 +120,8 @@ export interface Settings {
   near?: boolean;
   /** Yakınımdakiler: a city-sized area code (geohash, 4 letters), never a position */
   cell?: string | null;
+  /** isimsiz kullanım sayaçları; on unless turned off */
+  usage?: boolean;
 }
 
 /** Gökyüzü (Human Space) progress: what you've seen, lit, hidden. Demo data until there is a server. */

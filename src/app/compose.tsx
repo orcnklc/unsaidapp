@@ -7,6 +7,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useStore } from '../state/store';
+import { track } from '../net/usage';
 import { ui } from '../state/ui';
 import type { Block, Unsaid } from '../domain/types.ts';
 import { blocksEmpty, nonEmpty, todayPrompt, uid } from '../domain/rules.ts';
@@ -32,6 +33,7 @@ const FS = 21, LH = 29;
 export default function Compose() {
   const { id: draftId, prompt } = useLocalSearchParams<{ id?: string; prompt?: string }>();
   const { get, createDraft, update, remove, now } = useStore();
+  useEffect(() => { track('compose_open'); }, []);
   const { toast } = useFeedback();
   const fx = useFX();
   const insets = useSafeAreaInsets();

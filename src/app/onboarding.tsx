@@ -7,6 +7,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { useStore } from '../state/store';
+import { track } from '../net/usage';
 import { hash } from '../domain/rules.ts';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/iconPaths';
@@ -30,6 +31,7 @@ const STEPS = [
 export default function Onboarding() {
   useNoGalaxy();
   const { setApp } = useStore();
+  useEffect(() => { track('onboarding_start'); }, []);
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const [i, setI] = useState(0);
@@ -43,7 +45,7 @@ export default function Onboarding() {
     setTimeout(() => { setI(n); out.set(0); }, 200);
   };
   const leaving = useAnimatedStyle(() => ({ opacity: 1 - out.get(), transform: [{ translateX: -dir.get() * 40 * out.get() }, { scale: 1 - 0.04 * out.get() }] }));
-  const done = () => { setApp(a => ({ ...a, onboarded: true })); router.replace('/'); };
+  const done = () => { track('onboarding_done'); setApp(a => ({ ...a, onboarded: true })); router.replace('/'); };
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
