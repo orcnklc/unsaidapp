@@ -20,7 +20,8 @@ import { ExportSheet, HowSheet, PlusSheet, WipeSheet } from '../../ui/sheets/Sen
 import { useNoGalaxy } from '../../ui/sky/SkyContext';
 import { C } from '../../ui/theme';
 import { Sheet, SheetHead, Switch } from '../../ui/Sheet';
-import { LIVE } from '../../config';
+import * as Linking from 'expo-linking';
+import { LIVE, SITE_URL } from '../../config';
 import { useSync } from '../../state/sync';
 import { findCell } from '../../net/near';
 import { appleAvailable, currentAccount, deleteAccount, signInWithApple, type Account } from '../../net/account';
@@ -120,11 +121,17 @@ export default function Sen() {
         <Card pad={4}>
           {!LIVE && <Row icon="spark" title="Unsaid+" onPress={() => setSheet('plus')} right={app.plus ? <Chip label="Aktif" /> : undefined} />}
           <Row icon="export" title="Verilerini dışa aktar" onPress={() => setSheet('export')} />
-          <Row icon="layers" title="Örnek Unsaid’leri ekle" onPress={() => void seed()} />
+          {!LIVE && <Row icon="layers" title="Örnek Unsaid’leri ekle" onPress={() => void seed()} />}
           <Row icon="refresh" title="Tanıtımı yeniden göster" onPress={() => router.push('/onboarding')} />
-          <Row icon="globe" title="Gökyüzünü sıfırla" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, seen: [], slots: {}, newIds: [], lastVisit: 0, cam: null } })); toast('Gökyüzü sıfırlandı.'); }} />
+          {!LIVE && <Row icon="globe" title="Gökyüzünü sıfırla" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, seen: [], slots: {}, newIds: [], lastVisit: 0, cam: null } })); toast('Gökyüzü sıfırlandı.'); }} />}
           <Row icon="trash" title="Tüm verileri sil" danger onPress={() => setSheet('wipe')} last />
         </Card>
+
+        {LIVE && <Card pad={4}>
+          <Row icon="shield" title="Gizlilik politikası" onPress={() => void Linking.openURL(`${SITE_URL}/gizlilik/`)} />
+          <Row icon="globe" title="Topluluk kuralları" onPress={() => void Linking.openURL(`${SITE_URL}/kurallar/`)} />
+          <Row icon="info" title="Destek" onPress={() => void Linking.openURL(`${SITE_URL}/destek/`)} last />
+        </Card>}
 
         <T style={{ fontSize: 13, color: C.ink3, textAlign: 'center' }}>{`v${Constants.expoConfig?.version ?? '0'}`}</T>
       </ScrollView>
