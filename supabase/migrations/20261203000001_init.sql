@@ -270,7 +270,7 @@ begin
 end $$;
 
 -- Lock everything down, then open only what the app needs.
-revoke all on all functions in schema public from public, anon;
+revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.open_share(uuid) to anon, authenticated;
 grant execute on function
   public.sky_publish(text, text, text, text), public.sky_withdraw(uuid), public.my_posts(),
