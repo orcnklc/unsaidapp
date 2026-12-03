@@ -26,14 +26,16 @@ test('ilk girişte 4 yeni gelir; bir dakikadan sonra 2–3 daha', () => {
   assert.ok(e3.H.newIds.length >= 6 && e3.H.newIds.length <= 7);
 });
 
-test('ışıklar yazara ertesi sabah, sayı olmadan gelir', () => {
-  const now = 500 * r.DAY;
+test('ışıklar yazara saat başı toplu (en az 20 dk sonra), notlar kontrolden sonra, sayı olmadan gelir', () => {
+  const now = 500 * r.DAY + 3600e3 * 10 + 50 * 60e3; // 10:50
+  assert.equal(new Date(h.lightsAt(now)).getMinutes(), 0);
+  assert.ok(h.lightsAt(now) - now >= 20 * 60e3 && h.lightsAt(now) - now <= 80 * 60e3);
   const k = r.keep(r.withDraft(r.newUnsaid(r.defaultApp(), now).u, [{ id: 'b', type: 'text', text: 'x' }], now), now);
-  const pub = r.setPublicState(r.publish(k, 'x', now), 'published', now);
+  const pub = { ...r.setPublicState(r.publish(k, 'x', now), 'published', now), demo: true };
   assert.equal(h.receivedLights(pub, now + 1000).length, 0);
-  const later = now + 2 * r.DAY;
-  const ls = h.receivedLights(pub, later);
-  assert.ok(ls.length >= 2);
+  assert.deepEqual(h.receivedLights(pub, now + h.NOTE_DELAY), ['bendede']);
+  const ls = h.receivedLights(pub, h.lightsAt(now));
+  assert.ok(ls.filter(x => x !== 'bendede').length >= 1);
   assert.ok(ls.every(x => x in h.LIGHT_LABEL));
 });
 

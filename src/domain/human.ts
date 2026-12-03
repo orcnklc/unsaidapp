@@ -118,13 +118,23 @@ export function humanEnter(H: HumanState, now: number): { H: HumanState; fresh: 
   return { H: next, fresh: next.newIds.some(id => !next.seen.includes(id) && !next.hidden.includes(id)) };
 }
 
-function nextMorning(ts: number) { const d = new Date(ts); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }
-/** lights reach the author once, next morning, as a batch: phrases only, never a number */
+/**
+ * When lights reach the author: on the whole hour, at least 20 minutes after it went up. Everyone's
+ * lights arrive together on the hour, so the timing never tells who left one.
+ */
+export function lightsAt(publishedAt: number): number {
+  const d = new Date(publishedAt + 20 * 60e3);
+  if (d.getMinutes() || d.getSeconds() || d.getMilliseconds()) d.setMinutes(60, 0, 0);
+  return d.getTime();
+}
+/** a "Bende de" note arrives as soon as it has been checked (a few minutes) */
+export const NOTE_DELAY = 5 * 60e3;
+/** lights reach the author in hourly batches, "Bende de" words after their check: phrases only, never a number */
 export function receivedLights(e: Unsaid | undefined, now: number): string[] {
-  const p = e?.public; if (!e || !p || p.state !== 'published' || !p.publishedAt || now < nextMorning(p.publishedAt)) return [];
+  const p = e?.public; if (!e || !p || p.state !== 'published' || !p.publishedAt) return [];
   const h = hash(e.id); const keys = LIGHTS.map(l => l[0]); const out: string[] = [];
-  for (let i = 0; i < 2 + (h % 3); i++) { const k = keys[(h >>> (i * 3)) % keys.length]; if (!out.includes(k)) out.push(k); }
-  if (h % 2 || e.demo) out.push('bendede');
+  if (now >= lightsAt(p.publishedAt)) for (let i = 0; i < 2 + (h % 3); i++) { const k = keys[(h >>> (i * 3)) % keys.length]; if (!out.includes(k)) out.push(k); }
+  if ((h % 2 || e.demo) && now >= p.publishedAt + NOTE_DELAY) out.push('bendede');
   return out;
 }
 /** what reached you through "Bende de": only words people chose to show, never who wrote them */

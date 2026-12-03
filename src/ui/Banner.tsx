@@ -43,7 +43,7 @@ export function BannerHost() {
         setApp(x => ({ ...x, notified: [...x.notified, readyNew.id] }));
         setB({ id: readyNew.id, kind: 'ready', k: Date.now() }); return;
       }
-      // v3: lights reach you once, the morning after, with "Biri, seni anladı."
+      // lights reach you in hourly batches; the first time anything arrives: "Biri, seni anladı."
       const lit = !fired.length && list.find(u => receivedLights(u, t).length && !a.notified.includes('l_' + u.id));
       if (lit) { setApp(x => ({ ...x, notified: [...x.notified, 'l_' + lit.id] })); setB({ id: lit.id, kind: 'light', k: Date.now() }); return; }
       if (fired.length) setB({ id: fired[fired.length - 1].id, kind: 'remind', k: Date.now() });

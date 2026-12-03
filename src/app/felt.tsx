@@ -60,7 +60,7 @@ export default function Felt() {
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{rl.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>
                     {receivedNotes(e, app, now()).map(n => <NoteRow key={n.id} t={n.t} onHide={() => { setApp(a => ({ ...a, hiddenNotes: [...a.hiddenNotes, n.id] })); toast('Gizlendi.'); }} />)}
                   </>
-                ) : <T style={{ fontSize: 13, color: C.ink3 }}>Henüz bir şey gelmedi. Işıklar ertesi sabah gelir.</T>}
+                ) : <T style={{ fontSize: 13, color: C.ink3 }}>Henüz bir şey gelmedi. Işıklar saat başı toplu gelir.</T>}
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}><Small label="Aç" onPress={() => router.push({ pathname: '/unsaid/[id]', params: { id: e.id } })} /></View>
             </View>
           );
