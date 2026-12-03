@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider, useStore } from '../state/store';
 import { SyncProvider } from '../state/sync';
-import { applyLatestUpdate } from '../state/autoUpdate';
+import { applyLatestUpdate, watchForUpdates } from '../state/autoUpdate';
 import { Sky } from '../ui/sky/Sky';
 import { SkyProvider } from '../ui/sky/SkyContext';
 import { C } from '../ui/theme';
@@ -22,7 +22,7 @@ import { setSoundOn } from '../ui/feel';
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent' } };
 
 export default function RootLayout() {
-  useEffect(() => { void applyLatestUpdate(); void SystemUI.setBackgroundColorAsync(C.bg).catch(() => {}); }, []);
+  useEffect(() => { void applyLatestUpdate(); void SystemUI.setBackgroundColorAsync(C.bg).catch(() => {}); return watchForUpdates(); }, []);
   const [fonts] = useFonts({ Manrope_300Light, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>

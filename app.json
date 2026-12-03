@@ -81,7 +81,9 @@
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/1826d5ad-23ed-4758-b90c-71bc40d42cd3"
+      "url": "https://u.expo.dev/1826d5ad-23ed-4758-b90c-71bc40d42cd3",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000
     },
     "runtimeVersion": {
       "policy": "appVersion"
