@@ -10,6 +10,8 @@ import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { feel } from '../../ui/feel';
 import { Btn, Chip, IconBtn, T } from '../../ui/kit';
+import { Icon } from '../../ui/Icon';
+import type { IconName } from '../../ui/iconPaths';
 import { EASE, SPRING } from '../../ui/motion';
 import { Pearl } from '../../ui/Pearl';
 import { Check } from '../../ui/Sheet';
@@ -42,6 +44,8 @@ export default function Public() {
   if (!u) return null;
   const txt = textOfBlocks(curVersion(u)?.blocks ?? []);
   const red = oneLine(redact(txt));
+  const hid = redact(txt) !== txt;
+  const other = (curVersion(u)?.blocks ?? []).some(b => b.type !== 'text');
 
   const send = () => {
     if (!consent) return;
@@ -70,31 +74,54 @@ export default function Public() {
         <View style={{ flex: 1, alignItems: 'center' }}><Chip center icon="globe" label="Gökyüzü · DEMO" /></View>
         <View style={{ width: 40 }} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, gap: 22 }}>
-        <T accessibilityRole="header" style={{ fontSize: 30, fontWeight: '500', letterSpacing: -0.6 }}>Gökyüzüne bırak</T>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 22 }}>
+        <View style={{ gap: 6 }}>
+          <T accessibilityRole="header" style={{ fontSize: 30, fontWeight: '500', letterSpacing: -0.6 }}>Gökyüzüne bırak</T>
+          <T style={{ fontSize: 15, lineHeight: 21, color: C.ink2 }}>Yazdığın gider, kimin yazdığı gitmez.</T>
+        </View>
         {txt ? (
           <>
-            <View ref={bubble} style={{ paddingVertical: 24, paddingHorizontal: 8, alignItems: 'center' }}>
-              <Animated.View style={quoteSt}>
-                <View>
-                  <T style={{ fontSize: 24, lineHeight: 30, fontWeight: '300', textAlign: 'center' }}>{red}</T>
-                  <WordMirror ref={mirror} text={red} fontSize={24} lineHeight={30} />
-                </View>
-                <T style={{ fontSize: 13, color: C.ink3, marginTop: 12, textAlign: 'center' }}>Biri, bir yerlerde.</T>
-              </Animated.View>
+            <View style={{ gap: 10 }}>
+              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>BÖYLE GÖRÜNECEK</T>
+              {/* the same card people will open in the sky */}
+              <View ref={bubble} style={{ padding: 20, borderRadius: 18, backgroundColor: '#0C0C13', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+                <Animated.View style={quoteSt}>
+                  <View>
+                    <T style={{ fontSize: 24, lineHeight: 30, fontWeight: '300' }}>{red}</T>
+                    <WordMirror ref={mirror} text={red} fontSize={24} lineHeight={30} />
+                  </View>
+                  <T style={{ fontSize: 14, color: C.ink3, marginTop: 12 }}>Biri, bir yerlerde.</T>
+                </Animated.View>
+              </View>
+              {hid && <Chip tone="slate" icon="shield" label="Kişisel bilgiler gizlendi" />}
             </View>
-            {redact(txt) !== txt && <Chip tone="slate" icon="shield" label="Kişisel bilgiler gizlendi" />}
-            <Check on={consent} onChange={setConsent}><T style={{ fontSize: 15 }}>Herkes okuyabilir. Adın görünmez.</T></Check>
+            <View style={{ backgroundColor: C.fill1, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 4 }}>
+              <Info icon="user" text="Profil yok. Adın hiçbir yerde görünmez." />
+              <Info icon="shield" text="İsim, telefon ve linkler kendiliğinden gizlenir." />
+              {other && <Info icon="image" text="Ses, fotoğraf ve çizim sende kalır; yalnızca yazı gider." />}
+              <Info icon="eye" text="Kısa bir kontrolden sonra yayına girer." />
+              <Info icon="undo" text="İstediğin zaman geri çekebilirsin." last />
+            </View>
           </>
         ) : <T style={{ color: C.ink2 }}>Yalnızca yazı bırakılabilir.</T>}
       </ScrollView>
       {!!txt && (
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 + insets.bottom }}>
-          <Btn title="Gökyüzüne gönder" disabled={!consent || phase !== 'idle'} onPress={send} />
+        <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 + insets.bottom, gap: 10 }}>
+          <Check on={consent} onChange={setConsent}><T style={{ flex: 1, fontSize: 15 }}>Herkesin okuyabileceğini biliyorum.</T></Check>
+          <Btn title="Gökyüzüne gönder" icon="up" disabled={!consent || phase !== 'idle'} onPress={send} />
         </View>
       )}
       {phase === 'launch' && center && <Rise x={center.x} y={center.y - insets.top} H={H} />}
     </Animated.View>
+  );
+}
+
+function Info({ icon, text, last }: { icon: IconName; text: string; last?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
+      <Icon name={icon} size={16} color={C.ink2} />
+      <T style={{ flex: 1, fontSize: 15, lineHeight: 20 }}>{text}</T>
+    </View>
   );
 }
 

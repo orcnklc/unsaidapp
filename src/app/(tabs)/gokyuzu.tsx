@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  NEAR, REGIONS, THEME_LABEL, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  NEAR, REGIONS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   POOL_BY_ID,
 } from '../../domain/human.ts';
 import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
@@ -18,7 +18,6 @@ import { feel } from '../../ui/feel';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Btn, IconBtn, Opt, T, tick } from '../../ui/kit';
-import { Pearl } from '../../ui/Pearl';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { HumanMap, type HCam, type MapRef, type Placed } from '../../ui/human/HumanMap';
 import { ThoughtCard } from '../../ui/human/ThoughtCard';
@@ -169,7 +168,7 @@ export default function Gokyuzu() {
   };
 
   const mineEntry = reader?.mine ? items.find(e => e.id === reader.eid) : undefined;
-  const releasable = items.filter(e => e.state === 'kept' && textOf(e) && !(e.public && ['pending', 'published'].includes(e.public.state)));
+  const releasable = items.filter(e => e.state === 'kept' && textOf(e) && !(e.public && ['pending', 'published'].includes(e.public.state))).sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <View style={{ flex: 1 }}>
@@ -269,18 +268,21 @@ export default function Gokyuzu() {
       )}
       {sheet === 'release' && (
         <Sheet onClose={() => setSheet(null)} label="Hangisini bırakacaksın?">
-          <SheetHead title="Hangisi?" onClose={() => setSheet(null)} />
-          {releasable.length ? releasable.map((e, i) => (
-            <Pressable key={e.id} accessibilityRole="button" onPress={() => { tick(); setSheet(null); router.push({ pathname: '/public/[id]', params: { id: e.id } }); }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10, borderBottomWidth: i === releasable.length - 1 ? 0 : 1, borderBottomColor: C.hair, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-              <Pearl hue={e.hue} size={40} still />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>{entryLabel(e)}</T>
-                <T style={{ fontSize: 13, color: C.ink2 }}>{fmtD(e.createdAt)}</T>
-              </View>
-              <Icon name="chev" size={14} color={C.ink3} />
-            </Pressable>
-          )) : <T style={{ color: C.ink3, paddingVertical: 12 }}>Henüz yok.</T>}
+          <SheetHead title="Hangisini bırakacaksın?" sub="Yalnızca yazısı gider. En yenisi üstte." onClose={() => setSheet(null)} />
+          {releasable.length ? (
+            <View style={{ gap: 8 }}>
+              {releasable.map(e => (
+                <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={entryLabel(e)} onPress={() => { tick(); setSheet(null); router.push({ pathname: '/public/[id]', params: { id: e.id } }); }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: pressed ? C.fill2 : C.fill1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <T numberOfLines={2} style={{ fontSize: 16, lineHeight: 21, fontWeight: '500' }}>{oneLine(textOf(e))}</T>
+                    <T style={{ fontSize: 13, color: C.ink3 }}>{fmtD(e.createdAt)}</T>
+                  </View>
+                  <Icon name="chev" size={14} color={C.ink3} />
+                </Pressable>
+              ))}
+            </View>
+          ) : <T style={{ color: C.ink2, paddingVertical: 12 }}>Bırakılabilecek gizli bir Unsaid yok. Önce bir şey yaz ve gizli tut.</T>}
         </Sheet>
       )}
       {sheet && typeof sheet === 'object' && (

@@ -35,8 +35,9 @@ export function SheetHead({ title, sub, onClose }: { title: string; sub?: string
   return (
     <View style={{ marginBottom: sub ? 0 : 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <T accessibilityRole="header" style={{ fontSize: 20, fontWeight: '600', letterSpacing: -0.2, paddingTop: 6 }}>{title}</T>
-        <IconBtn name="close" label="Kapat" onPress={onClose} style={{ marginTop: -6, marginRight: -6 }} />
+        <T accessibilityRole="header" style={{ flex: 1, fontSize: 20, fontWeight: '600', letterSpacing: -0.2, paddingTop: 8 }}>{title}</T>
+        {/* no negative top margin: inside the sheet's scroll it was clipped */}
+        <IconBtn name="close" label="Kapat" onPress={onClose} style={{ marginRight: -4 }} />
       </View>
       {!!sub && <T style={{ fontSize: 14, color: C.ink2, marginTop: 4, marginBottom: 14 }}>{sub}</T>}
     </View>
