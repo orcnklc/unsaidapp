@@ -22,6 +22,7 @@ import { feel } from '../../ui/feel';
 import { Pearl } from '../../ui/Pearl';
 import { BlocksView } from '../../ui/media/Blocks';
 import { LIGHT_LABEL, findThought, receivedLights, receivedNotes } from '../../domain/human.ts';
+import { LIVE } from '../../config';
 import { LightChip, NoteRow } from '../../ui/human/ThoughtCard';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { DeleteSheet } from '../../ui/sheets/DeleteSheet';
@@ -290,8 +291,8 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
         {lights.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>}
         {lights.length > 0 && notes.map(n => <NoteRow key={n.id} t={n.t} onHide={() => onHideNote(n.id)} />)}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-          {p.state === 'pending' && <Pick label="Demo: onayla" onPress={() => onPub('published')} />}
-          {p.state === 'pending' && <Pick label="Demo: reddet" onPress={() => onPub('rejected')} />}
+          {!LIVE && p.state === 'pending' && <Pick label="Demo: onayla" onPress={() => onPub('published')} />}
+          {!LIVE && p.state === 'pending' && <Pick label="Demo: reddet" onPress={() => onPub('rejected')} />}
           {['pending', 'published'].includes(p.state) && <Pick label="Geri çek" onPress={() => onPub('withdrawn')} />}
         </View>
       </Card>);

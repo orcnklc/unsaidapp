@@ -11,7 +11,7 @@ export function demoStrokes(): Stroke[] {
 }
 
 /** `voiceId`: the demo sound, already saved as a file by the caller (it is the only side effect). */
-export function seedDemo(app: AppState, t: number, tz: string, voiceId?: string): { list: Unsaid[]; app: AppState } {
+export function seedDemo(app: AppState, t: number, tz: string, voiceId?: string, live = false): { list: Unsaid[]; app: AppState } {
   const T = (text: string): Block => ({ id: uid(), type: 'text', text });
   const V = (seq: number, at: number, blocks: Block[]): Version => ({ id: uid(), seq, createdAt: at, blocks });
   let hi = 0;
@@ -26,7 +26,7 @@ export function seedDemo(app: AppState, t: number, tz: string, voiceId?: string)
     ...(voiceId ? [base({ createdAt: t - 40 * D, versions: [V(1, t - 40 * D, [{ id: uid(), type: 'voice', assetId: voiceId, duration: 5 }])] })] : []),
     base({ createdAt: t - 33 * D, state: 'sealed', sealedUntil: t - 1 * D, sealedAt: t - 33 * D, sealTz: tz, versions: [V(1, t - 33 * D, [T('Bir ay sonraki bana: Umarım hâlâ sabahları yürüyorsundur. Umarım kendine biraz daha nazik davranıyorsundur.')])] }),
     base({ createdAt: t - 21 * D, versions: [V(1, t - 21 * D, [T('Kardeşime: Seni çoktan affettim. Bunu yüzüne söyleyemedim, o yüzden buraya yazıyorum.')])], shares: [{ id: uid(), versionSeq: 1, recipient: 'Deniz', mode: 'copy', deliverAt: t - 2 * D, openAt: t + 5 * D, expiry: null, state: 'active', createdAt: t - 2 * D, code: '482913' }] }),
-    base({ createdAt: t - 12 * D, versions: [V(1, t - 12 * D, [T('Korkuyordum ama yine de başvurdum. Sonuç ne olursa olsun bu bana yetiyor.')])], public: { state: 'published', text: 'Korkuyordum ama yine de başvurdum. Sonuç ne olursa olsun bu bana yetiyor.', at: t - 4 * D, publishedAt: t - 3 * D, versionSeq: 1 } }),
+    base({ createdAt: t - 12 * D, versions: [V(1, t - 12 * D, [T('Korkuyordum ama yine de başvurdum. Sonuç ne olursa olsun bu bana yetiyor.')])], ...(live ? {} : { public: { state: 'published', text: 'Korkuyordum ama yine de başvurdum. Sonuç ne olursa olsun bu bana yetiyor.', at: t - 4 * D, publishedAt: t - 3 * D, versionSeq: 1 } }) }),
     base({ createdAt: t - 5 * D, versions: [V(1, t - 5 * D, [{ id: uid(), type: 'drawing', strokes: demoStrokes(), aspect: 1 }])] }),
     base({ createdAt: t - 3 * D, versions: [V(1, t - 3 * D, [T('Bugün otobüste biri bana yer verdi.')]), V(2, t - 2 * D, [T('Bugün otobüste biri bana yer verdi. Sonra bütün gün iyi hissettim, nedenini bilmeden.')])], reminder: { at: t + 2 * D, state: 'scheduled' } }),
     base({ createdAt: t - 2 * D, state: 'sealed', future: true, sealedUntil: t + 6 * 3600e3, sealedAt: t - 2 * D, sealTz: tz, versions: [V(1, t - 2 * D, [T('Gelecekteki bana: Sınavdan sonra kendine bir kahve ısmarla. Sonucu ne olursa olsun.')])] }),

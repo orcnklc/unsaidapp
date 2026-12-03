@@ -40,7 +40,17 @@ export interface Reminder { at: number; state: ReminderState }
 
 export type PublicState = 'pending' | 'published' | 'rejected' | 'withdrawn';
 /** "Gökyüzüne bırak": an anonymous, redacted copy of one version. */
-export interface Public { state: PublicState; text: string; at: number; versionSeq: number; publishedAt?: number }
+export interface Public {
+  state: PublicState; text: string; at: number; versionSeq: number; publishedAt?: number;
+  /** the server's id for it, once it has really gone up */
+  sid?: string;
+  /** which corner of the sky it goes to (aile, ozlem, …) */
+  theme?: string;
+  /** the last state the server has been told about (so a withdrawal is sent once) */
+  synced?: PublicState;
+  /** what has reached it so far, from the server: lights by kind (never who), "Bende de" words */
+  recv?: { lights: Record<string, number>; echoes: { text: string; at: number }[] };
+}
 
 /** "Birine gönder" */
 export type GrantMode = 'notify' | 'copy';
@@ -60,7 +70,7 @@ export interface Grant {
 }
 
 /** "Bende de": the short text that also goes to the person you echoed. */
-export interface EchoNote { to: string; text: string; at: number }
+export interface EchoNote { to: string; text: string; at: number; /** delivered to the server */ sent?: boolean }
 
 export type UnsaidState = 'draft' | 'kept' | 'sealed';
 export interface Unsaid {
@@ -105,6 +115,8 @@ export interface Settings {
   notes: boolean;
   /** Gökyüzü: "Yakınımdakiler" turned on (off until you say yes) */
   near?: boolean;
+  /** Yakınımdakiler: a city-sized area code (geohash, 4 letters), never a position */
+  cell?: string | null;
 }
 
 /** Gökyüzü (Human Space) progress: what you've seen, lit, hidden. Demo data until there is a server. */
@@ -139,4 +151,16 @@ export interface AppState {
   plus: boolean;
   notified: string[];
   hiddenNotes: string[];
+  /** when this phone moved from sample data to the real sky (the one-time clean-up ran) */
+  liveSince?: number;
+  /** sky actions waiting for a connection: lights, reports, hides */
+  outbox?: SkyOp[];
 }
+
+/** something you did in the sky that the server still has to hear about */
+export type SkyOp =
+  | { k: 'light'; id: string; kind: string }
+  | { k: 'unlight'; id: string }
+  | { k: 'report'; id: string; reason: 'zarar' | 'taciz' | 'kisisel' | 'spam' | 'diger'; block: boolean }
+  | { k: 'hide'; id: string }
+  | { k: 'withdraw'; sid: string };

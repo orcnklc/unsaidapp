@@ -7,6 +7,7 @@ import { useFonts, Manrope_300Light, Manrope_400Regular, Manrope_500Medium, Manr
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider, useStore } from '../state/store';
+import { SyncProvider } from '../state/sync';
 import { applyLatestUpdate } from '../state/autoUpdate';
 import { Sky } from '../ui/sky/Sky';
 import { SkyProvider } from '../ui/sky/SkyContext';
@@ -28,6 +29,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <SkyProvider>
           <StoreProvider>
+          <SyncProvider>
             <StatusBar style="light" />
             {/* one sky behind every screen; screens are see-through */}
             <Sky />
@@ -60,6 +62,7 @@ export default function RootLayout() {
             </FXProvider>
             </FeedbackProvider>
             </ThemeProvider>
+          </SyncProvider>
           </StoreProvider>
         </SkyProvider>
       </SafeAreaProvider>

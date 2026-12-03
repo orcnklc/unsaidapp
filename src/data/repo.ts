@@ -11,6 +11,9 @@ export interface Repo {
   putApp(a: unknown): Promise<void>;
   /** removes everything ("Tüm verileri sil") */
   clear(): Promise<void>;
+  /** small extra stores (the cached sky) */
+  getKV(k: string): Promise<unknown>;
+  putKV(k: string, v: unknown): Promise<void>;
 }
 
 const KEY = 'unsaid.v1', APP = 'unsaid.app.v1';
@@ -24,5 +27,7 @@ export const repo: Repo = {
   async remove(id) { const m = read(); delete m[id]; write(m); },
   async getApp() { try { return JSON.parse(ls()?.getItem(APP) ?? 'null'); } catch { return null; } },
   async putApp(a) { try { ls()?.setItem(APP, JSON.stringify(a)); } catch {} },
-  async clear() { try { ls()?.removeItem(KEY); ls()?.removeItem(APP); } catch {} },
+  async clear() { try { ls()?.removeItem(KEY); ls()?.removeItem(APP); ls()?.removeItem('unsaid.kv.sky'); } catch {} },
+  async getKV(k) { try { return JSON.parse(ls()?.getItem('unsaid.kv.' + k) ?? 'null'); } catch { return null; } },
+  async putKV(k, v) { try { ls()?.setItem('unsaid.kv.' + k, JSON.stringify(v)); } catch {} },
 };

@@ -28,6 +28,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [app, setAppState] = useState<AppState>(rules.defaultApp);
   const [ready, setReady] = useState(false);
   const appRef = useRef(app);
+  const itemsRef = useRef(items);
+  useEffect(() => { itemsRef.current = items; }, [items]);
 
   useEffect(() => {
     void (async () => {
@@ -58,9 +60,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const update = useCallback((u: Unsaid) => updateMany([u]), [updateMany]);
   const remove = useCallback((id: string) => {
+    // a deleted one that is up in the sky comes down with it
+    const gone = itemsRef.current.find(x => x.id === id);
+    if (gone?.public?.sid && ['pending', 'published'].includes(gone.public.state)) setApp(a => ({ ...a, outbox: [...(a.outbox ?? []), { k: 'withdraw', sid: gone.public!.sid! }] }));
     setItems(prev => { const next = prev.filter(x => x.id !== id); setTimeout(() => removeUnused(rules.usedAssets(next)), 0); return next; });
     void repo.remove(id);
-  }, []);
+  }, [setApp]);
   const createDraft = useCallback((blocks: Block[], o: Partial<Unsaid> = {}) => {
     const t = now();
     const { u, app: a } = rules.newUnsaid(appRef.current, t, o);

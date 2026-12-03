@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LIVE } from '../../config';
 import { Platform, Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -64,7 +65,7 @@ export function VoiceSheet({ autoStart, onClose, onAdd }: { autoStart?: boolean;
       <SheetHead title="Mikrofon kapalı" onClose={onClose} />
       <View style={{ gap: 10 }}>
         <Btn title="Ses dosyası seç" icon="file" onPress={() => void pickFile()} />
-        <Btn title="Demo ses kaydı ekle" icon="mic" kind="secondary" onPress={() => void demo()} />
+        {!LIVE && <Btn title="Demo ses kaydı ekle" icon="mic" kind="secondary" onPress={() => void demo()} />}
       </View>
     </Sheet>
   );
@@ -78,7 +79,7 @@ export function VoiceSheet({ autoStart, onClose, onAdd }: { autoStart?: boolean;
       {st !== 'rec' && (
         <View style={{ gap: 10, marginTop: 8 }}>
           <Btn title="Ses dosyası seç" icon="file" kind="secondary" onPress={() => void pickFile()} />
-          <Btn title="Demo ses kaydı ekle" kind="secondary" onPress={() => void demo()} />
+          {!LIVE && <Btn title="Demo ses kaydı ekle" kind="secondary" onPress={() => void demo()} />}
         </View>
       )}
     </Sheet>

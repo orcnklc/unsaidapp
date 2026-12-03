@@ -18,4 +18,6 @@ export const repo: Repo = {
   async getApp() { const r = db.getFirstSync<{ v: string }>('SELECT v FROM kv WHERE k = ?', ['app']); return r ? JSON.parse(r.v) : null; },
   async putApp(a) { db.runSync('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', ['app', JSON.stringify(a)]); },
   async clear() { db.execSync('DELETE FROM unsaid; DELETE FROM kv;'); },
+  async getKV(k) { const r = db.getFirstSync<{ v: string }>('SELECT v FROM kv WHERE k = ?', ['x.' + k]); return r ? JSON.parse(r.v) : null; },
+  async putKV(k, v) { db.runSync('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', ['x.' + k, JSON.stringify(v)]); },
 };

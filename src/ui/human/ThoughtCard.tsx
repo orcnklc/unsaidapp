@@ -4,7 +4,7 @@ import Animated, { FadeIn, runOnJS, useAnimatedStyle, useReducedMotion, useShare
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LIGHTS, LIGHT_LABEL, THEME_LABEL, type Thought } from '../../domain/human.ts';
+import { LIGHTS, LIGHT_LABEL, THEME_LABEL, isSample, type Thought } from '../../domain/human.ts';
 import { Icon } from '../Icon';
 import { T, tick } from '../kit';
 import { EASE, SPRING } from '../motion';
@@ -74,7 +74,7 @@ export function ThoughtCard(p: Props) {
             style={[{ position: 'absolute', left: 10, right: 10, bottom: 10 + insets.bottom, maxHeight: '74%', paddingTop: 8, paddingBottom: 18, paddingHorizontal: 16, gap: 12, borderRadius: 18, backgroundColor: '#0C0C13', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 25, shadowOffset: { width: 0, height: -10 } }, card]}>
             <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(238,236,246,0.22)', marginTop: 2, marginBottom: -2 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
-              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{h.mine ? 'SENİN' : (THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR')}</T>
+              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{h.mine ? 'SENİN' : (THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR') + (isSample(h) ? ' · ÖRNEK' : '')}</T>
               <View style={{ flex: 1 }} />
               {!h.mine && <Ib icon="more" label="Bildir ya da gizle" onPress={p.onReport} />}
               <Ib icon="close" label="Kapat" onPress={p.onClose} />
@@ -83,7 +83,7 @@ export function ThoughtCard(p: Props) {
               {p.sealedMine
                 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="lock" size={22} /><T style={{ fontSize: 27, fontWeight: '300' }}>Mühürlü</T></View>
                 : <T style={{ fontSize: 27, lineHeight: 33, fontWeight: '300', textShadowColor: 'rgba(255,224,170,0.55)', textShadowRadius: p.glow ? 30 * [0, 0.35, 0.55, 0.8][p.glow] : 0 }}>{h.t}</T>}
-              {!h.mine && <T style={{ marginTop: 10, fontSize: 14, color: C.ink3 }}>Biri, bir yerlerde.</T>}
+              {!h.mine && <T style={{ marginTop: 10, fontSize: 14, color: C.ink3 }}>{isSample(h) ? 'Bir örnek. Gerçek yazılar geldikçe azalır.' : 'Biri, bir yerlerde.'}</T>}
               {h.mine && p.received.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                   {p.received.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}

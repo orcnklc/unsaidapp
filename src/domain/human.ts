@@ -3,7 +3,15 @@
 import type { AppState, HumanState, Unsaid } from './types.ts';
 import { DAY, hash, isSealed } from './rules.ts';
 
-export type Thought = { id: string; th: string | null; t: string; reserve?: boolean; mine?: boolean; eid?: string };
+export type Thought = {
+  id: string; th: string | null; t: string; reserve?: boolean; mine?: boolean; eid?: string;
+  /** from the server: a real person's words. Without it, a labelled sample. */
+  remote?: boolean;
+  /** brightness the server reports (0–3), before your own light */
+  glow?: number;
+  /** when it went up (server time) */
+  at?: number;
+};
 
 export const HUMAN: Thought[] = [
   { id:'h1', th:'aile', t:'Babamın, onunla ne kadar gurur duyduğumu bilmesini isterdim.' },
@@ -55,6 +63,21 @@ export const POOL: Thought[] = (() => {
 })();
 export const POOL_BY_ID: Record<string, Thought> = Object.fromEntries(POOL.map(h => [h.id, h]));
 
+/* ---------- the real sky (from the server) ---------- */
+let LIVE_MODE = false;
+let REMOTE: Record<string, Thought> = {};
+/** the real sky replaces the generated arrivals; samples only fill what real words do not yet */
+export function setLiveMode(on: boolean) { LIVE_MODE = on; }
+export const isLive = () => LIVE_MODE;
+/** keeps what the server sent (and what we had), newest words first */
+export function setRemote(list: Thought[]) { const next: Record<string, Thought> = { ...REMOTE }; for (const t of list) next[t.id] = { ...t, remote: true }; REMOTE = next; }
+export const remoteList = () => Object.values(REMOTE);
+export const isRemoteId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id);
+/** any star by id: a real one, or a sample */
+export const thoughtById = (id: string): Thought | undefined => REMOTE[id] ?? POOL_BY_ID[id];
+/** a sample is shown as one ("Örnek") once the sky is real */
+export const isSample = (h: Thought) => LIVE_MODE && !h.remote && !h.mine;
+
 const RING: [string, string][] = [['aile', 'Aile kıyısı'], ['ozlem', 'Özlem denizi'], ['degisim', 'Değişim geçidi'], ['umut', 'Umut tepesi'], ['gurur', 'Gurur bahçesi'], ['sevgi', 'Sevgi koyu']];
 export const REGIONS: [string, string][] = [...RING, [NEAR, 'Yakınımdakiler']];
 export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni gelenler'], ...REGIONS]);
@@ -76,10 +99,10 @@ export const oneLine = (t: string) => t.replace(/\s*\n+\s*/g, ' ').trim();
 
 export function humanPool(app: AppState, list: Unsaid[]): Thought[] {
   const mine = list.filter(e => e.public && e.public.state === 'published').map(e => ({ id: 'me_' + e.id, t: oneLine(e.public!.text), th: null, mine: true, eid: e.id }));
-  return [...HUMAN.filter(h => !app.human.hidden.includes(h.id)), ...mine];
+  return [...(LIVE_MODE ? [] : HUMAN.filter(h => !app.human.hidden.includes(h.id))), ...mine];
 }
 export function findThought(id: string, app: AppState, list: Unsaid[]): Thought | undefined {
-  return humanPool(app, list).find(h => h.id === id) || POOL_BY_ID[id];
+  return humanPool(app, list).find(h => h.id === id) || thoughtById(id);
 }
 
 const gone = (H: HumanState, id: string, reading: string | null) => id !== reading && (H.seen.includes(id) || H.hidden.includes(id));
@@ -92,9 +115,13 @@ export function fillSlots(H: HumanState, reading: string | null): { H: HumanStat
   const used = new Set(Object.values(slots).flat().filter(Boolean) as string[]);
   for (const [th] of REGIONS) {
     const arr = (slots[th] || []).slice(0, SLOTS); while (arr.length < SLOTS) arr.push(null);
-    const queue = POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
+    const real = remoteList().filter(h => h.th === th && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    const samples = POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
+    const queue = [...real, ...samples];
     for (let i = 0; i < SLOTS; i++) {
-      if (!arr[i] || gone(H, arr[i]!, reading)) { const was = arr[i]; const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { used.add(nx.id); if (was) arrived.push(nx.id); } }
+      const cur = arr[i];
+      const bump = !!cur && cur !== reading && !!POOL_BY_ID[cur] && !!queue[0]?.remote;
+      if (!cur || gone(H, cur, reading) || bump) { const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { used.add(nx.id); if (cur) arrived.push(nx.id); } }
     }
     slots[th] = arr;
   }
@@ -106,6 +133,12 @@ export function fillSlots(H: HumanState, reading: string | null): { H: HumanStat
 }
 /** new anonymous Unsaids arrive from the held-back samples */
 export function receiveNew(H: HumanState, n: number): { H: HumanState; added: Thought[] } {
+  if (LIVE_MODE) {
+    // real arrivals: the newest words you have not met yet
+    const add = remoteList().filter(h => !H.newIds.includes(h.id) && !H.seen.includes(h.id) && !H.hidden.includes(h.id) && (h.at ?? 0) > (H.lastVisit || 0) - 7 * DAY)
+      .sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).slice(0, n);
+    return { H: { ...H, newIds: [...H.newIds, ...add.map(h => h.id)] }, added: add };
+  }
   const add = POOL.filter(h => h.reserve && !H.newIds.includes(h.id) && !H.seen.includes(h.id)).sort((a, b) => hash(a.id) - hash(b.id)).slice(0, n);
   return { H: { ...H, newIds: [...H.newIds, ...add.map(h => h.id)] }, added: add };
 }
@@ -113,7 +146,8 @@ export function receiveNew(H: HumanState, n: number): { H: HumanState; added: Th
 export function humanEnter(H: HumanState, now: number): { H: HumanState; fresh: boolean } {
   const gap = now - (H.lastVisit || 0);
   let next = H;
-  if (!H.lastVisit) next = receiveNew(H, 4).H; else if (gap > 60e3) next = receiveNew(H, 2 + (hash(String(Math.floor(now / DAY) + H.newIds.length)) % 2)).H;
+  if (LIVE_MODE) next = receiveNew(H, 6).H;
+  else if (!H.lastVisit) next = receiveNew(H, 4).H; else if (gap > 60e3) next = receiveNew(H, 2 + (hash(String(Math.floor(now / DAY) + H.newIds.length)) % 2)).H;
   next = { ...next, lastVisit: now };
   return { H: next, fresh: next.newIds.some(id => !next.seen.includes(id) && !next.hidden.includes(id)) };
 }
@@ -132,6 +166,12 @@ export const NOTE_DELAY = 5 * 60e3;
 /** lights reach the author in hourly batches, "Bende de" words after their check: phrases only, never a number */
 export function receivedLights(e: Unsaid | undefined, now: number): string[] {
   const p = e?.public; if (!e || !p || p.state !== 'published' || !p.publishedAt) return [];
+  if (LIVE_MODE) {
+    if (!p.sid || !p.recv) return [];
+    const out = LIGHTS.map(l => l[0]).filter(k => (p.recv!.lights[k] ?? 0) > 0);
+    if (p.recv.echoes.length) out.push('bendede');
+    return out;
+  }
   const h = hash(e.id); const keys = LIGHTS.map(l => l[0]); const out: string[] = [];
   if (now >= lightsAt(p.publishedAt)) for (let i = 0; i < 2 + (h % 3); i++) { const k = keys[(h >>> (i * 3)) % keys.length]; if (!out.includes(k)) out.push(k); }
   if ((h % 2 || e.demo) && now >= p.publishedAt + NOTE_DELAY) out.push('bendede');
@@ -140,6 +180,7 @@ export function receivedLights(e: Unsaid | undefined, now: number): string[] {
 /** what reached you through "Bende de": only words people chose to show, never who wrote them */
 export function receivedNotes(e: Unsaid, app: AppState, now: number): { id: string; t: string }[] {
   if (app.settings.notes === false || !receivedLights(e, now).includes('bendede')) return [];
+  if (LIVE_MODE) return (e.public?.recv?.echoes ?? []).map(x => ({ id: `${e.id}:${x.at}`, t: x.text })).filter(x => !app.hiddenNotes.includes(x.id));
   const h = hash(e.id + 'n'); const n = 1 + (h % 2); const out: { id: string; t: string }[] = [];
   for (let i = 0; i < n; i++) { const id = e.id + ':' + i; if (!app.hiddenNotes.includes(id)) out.push({ id, t: NOTE_SAMPLES[(h >>> (i * 4)) % NOTE_SAMPLES.length] }); }
   return out;
@@ -148,7 +189,7 @@ export const myLight = (app: AppState, id: string) => app.human.lights[id] || nu
 export const twinOf = (list: Unsaid[], hid: string) => list.find(e => e.echoOf === hid);
 /** glow saturates at 3 steps: a few lights look like many, so it never becomes a scoreboard */
 export function glowOf(h: Thought, app: AppState, list: Unsaid[], now: number): number {
-  let g = h.mine ? (receivedLights(list.find(e => e.id === h.eid), now).length ? 2 : 0) : hash(h.id + 'g') % 4;
+  let g = h.mine ? (receivedLights(list.find(e => e.id === h.eid), now).length ? 2 : 0) : h.remote ? (h.glow ?? 0) : hash(h.id + 'g') % 4;
   if (myLight(app, h.id)) g++;
   return Math.min(3, g);
 }
@@ -169,3 +210,20 @@ export function pastPick(key: string): Record<string, string[]> {
   return pick;
 }
 export const canPublish = (e: Unsaid) => !isSealed(e);
+
+/* ---------- which corner of the sky ---------- */
+export const SKY_THEMES = ['aile', 'ozlem', 'degisim', 'umut', 'gurur', 'sevgi'] as const;
+const CUES: Record<string, string[]> = {
+  aile: ['anne', 'baba', 'kardeş', 'abla', 'abi', 'ağabey', 'dede', 'nine', 'babaanne', 'anneanne', 'oğlum', 'kızım', 'çocuğum', 'ailem', 'eşim'],
+  ozlem: ['özlü', 'özle', 'keşke', 'eskiden', 'çocukken', 'hatırl', 'artık yok', 'kaybett', 'gitti', 'vefat'],
+  degisim: ['değiş', 'bıraktım', 'karar', 'taşındım', 'ayrıldım', 'yeni bir', 'artık ben', 'kendim'],
+  umut: ['umut', 'umarım', 'bir gün', 'olacak', 'inanıyorum', 'başvur', 'hayal', 'gelecek'],
+  gurur: ['gurur', 'başardım', 'bitirdim', 'kazandım', 'geçtim', 'ilk kez', 'yaptım'],
+  sevgi: ['sevgi', 'seviyorum', 'sevdi', 'aşk', 'sarıl', 'gülümse', 'arkadaş', 'teşekkür'],
+};
+/** a first guess for where words belong; the person can always choose another corner */
+export function guessTheme(text: string): string {
+  const t = text.toLocaleLowerCase('tr-TR'); let best = 'degisim', score = 0;
+  for (const th of SKY_THEMES) { const n = CUES[th].filter(c => t.includes(c)).length; if (n > score) { score = n; best = th; } }
+  return best;
+}

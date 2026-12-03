@@ -2,13 +2,14 @@
   "expo": {
     "name": "Unsaid",
     "slug": "unsaidapp",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.orcnklc.unsaidapp",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -58,6 +59,16 @@
         }
       ],
       "expo-sharing",
+      "expo-apple-authentication",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Yakınımdakiler için kabaca hangi şehirde olduğuna bakar. Kesin konumun hiçbir yere gönderilmez.",
+          "locationAlwaysAndWhenInUsePermission": "Yakınımdakiler için kabaca hangi şehirde olduğuna bakar. Kesin konumun hiçbir yere gönderilmez.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
       "expo-font",
       "expo-image"
     ],

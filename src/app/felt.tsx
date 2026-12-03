@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
-import { LIGHT_LABEL, POOL_BY_ID, THEME_LABEL, myLight, oneLine, receivedLights, receivedNotes, twinOf } from '../domain/human.ts';
+import { LIGHT_LABEL, THEME_LABEL, isSample, myLight, oneLine, receivedLights, receivedNotes, thoughtById, twinOf } from '../domain/human.ts';
+import { useSync } from '../state/sync';
 import { useFeedback } from '../ui/feedback';
 import { Chip, IconBtn, Seg, T, Void, tick } from '../ui/kit';
 import { Icon } from '../ui/Icon';
@@ -19,12 +20,15 @@ export default function Felt() {
   const { toast } = useFeedback();
   const insets = useSafeAreaInsets();
   const mine = items.filter(e => e.public && ['pending', 'published'].includes(e.public.state)).sort((a, b) => (b.public!.at || 0) - (a.public!.at || 0));
-  const lit = Object.keys(app.human.lights).filter(id => !app.human.hidden.includes(id)).map(id => POOL_BY_ID[id]).filter(Boolean);
+  const lit = Object.keys(app.human.lights).filter(id => !app.human.hidden.includes(id)).map(id => thoughtById(id)).filter(h => !!h);
   const [tab, setTab] = useState<'in' | 'out' | 'read'>(tab0 ?? (mine.length ? 'in' : 'out'));
   // what you read in the sky, newest first: a read star never comes back, so here is where you find it again
-  const read = [...app.human.seen].reverse().filter(id => !app.human.hidden.includes(id)).map(id => POOL_BY_ID[id]).filter(Boolean).slice(0, 40);
-  const lightUp = (id: string) => setApp(a => ({ ...a, human: { ...a.human, lights: { ...a.human.lights, [id]: 'anliyorum' }, felt: a.human.felt.includes(id) ? a.human.felt : [...a.human.felt, id] } }));
-  const unlight = (id: string) => setApp(a => { const lights = { ...a.human.lights }; delete lights[id]; return { ...a, human: { ...a.human, lights, felt: a.human.felt.filter(x => x !== id) } }; });
+  const read = [...app.human.seen].reverse().filter(id => !app.human.hidden.includes(id)).map(id => thoughtById(id)).filter(h => !!h).slice(0, 40);
+  const { queue } = useSync();
+  const lightUp = (id: string) => { queue({ k: 'light', id, kind: 'anliyorum' }); lightLocal(id); };
+  const unlight = (id: string) => { queue({ k: 'unlight', id }); unlightLocal(id); };
+  const lightLocal = (id: string) => setApp(a => ({ ...a, human: { ...a.human, lights: { ...a.human.lights, [id]: 'anliyorum' }, felt: a.human.felt.includes(id) ? a.human.felt : [...a.human.felt, id] } }));
+  const unlightLocal = (id: string) => setApp(a => { const lights = { ...a.human.lights }; delete lights[id]; return { ...a, human: { ...a.human, lights, felt: a.human.felt.filter(x => x !== id) } }; });
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
@@ -39,7 +43,7 @@ export default function Felt() {
           const tw = twinOf(items, h.id), l = myLight(app, h.id);
           return (
             <View key={h.id} style={{ backgroundColor: C.fill1, borderRadius: 18, padding: 18, gap: 10 }}>
-              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{(THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR')}</T>
+              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{(THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR') + (isSample(h) ? ' · ÖRNEK' : '')}</T>
               <T style={{ fontSize: 20, lineHeight: 26, fontWeight: '500' }}>{h.t}</T>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
                 {l ? <LightChip label={LIGHT_LABEL[l]} /> : <Small icon="sun" label="Anlıyorum" onPress={() => { lightUp(h.id); toast('Işığın bırakıldı.'); }} />}

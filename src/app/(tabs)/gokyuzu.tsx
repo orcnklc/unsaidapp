@@ -8,8 +8,11 @@ import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
   NEAR, REGIONS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
-  POOL_BY_ID,
+  thoughtById,
 } from '../../domain/human.ts';
+import { LIVE } from '../../config';
+import { useSync } from '../../state/sync';
+import { findCell } from '../../net/near';
 import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
 import { fmtD } from '../../domain/format.ts';
 import { useFeedback } from '../../ui/feedback';
@@ -46,6 +49,14 @@ export default function Gokyuzu() {
   const [start, setStart] = useState<HCam | null>(app.human.cam);
   const [mapKey, setMapKey] = useState(0);
   const H0 = app.human;
+  const { skyVersion, refreshSky, queue } = useSync();
+  // the real sky: fetched when you come in, and now and then while you look
+  useFocusEffect(useCallback(() => {
+    if (!LIVE) return;
+    void refreshSky();
+    const t = setInterval(() => void refreshSky(), 90e3);
+    return () => clearInterval(t);
+  }, [refreshSky]));
 
   /* ---------- entering: new arrivals, start where something new waits, the intro once ---------- */
   const latest = useRef(app.human);
@@ -63,7 +74,8 @@ export default function Gokyuzu() {
   useEffect(() => { if (!pill) return; const t = setTimeout(() => setPill(false), 5200); return () => clearTimeout(t); }, [pill]);
 
   /* ---------- stable slots ---------- */
-  const filled = useMemo(() => fillSlots(H0, reading), [H0, reading]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const filled = useMemo(() => fillSlots(H0, reading), [H0, reading, skyVersion]);
   useEffect(() => {
     if (past) return;
     if (JSON.stringify(filled.H.slots) !== JSON.stringify(H0.slots)) {
@@ -78,13 +90,14 @@ export default function Gokyuzu() {
     const out: Placed[] = [];
     if (past) {
       const pk = pastPick(past.key);
-      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (pk[k] || []).forEach((id, i) => { if ((id === reading || !pastRead.has(id)) && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+      for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (pk[k] || []).forEach((id, i) => { const h = thoughtById(id); if ((id === reading || !pastRead.has(id)) && h) out.push({ h, ...slotPos(k, i), region: k }); });
       return out;
     }
-    for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { if (id && POOL_BY_ID[id]) out.push({ h: POOL_BY_ID[id], ...slotPos(k, i), region: k }); });
+    for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { const h = id ? thoughtById(id) : undefined; if (h) out.push({ h, ...slotPos(k, i), region: k }); });
     pool.filter(h => h.mine).forEach((h, i) => { const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' }); });
     return out;
-  }, [past, pastRead, reading, filled.H.slots, pool, nearOn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion]);
   const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni gelenler'] as [string, string], ...REGIONS].map(([key, label]) => ({
     key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean) && (key !== NEAR || nearOn), locked: key === NEAR && !nearOn,
   })), [past, filled.H.slots, nearOn]);
@@ -149,6 +162,7 @@ export default function Gokyuzu() {
   const light = (k: string) => {
     if (!reading) return;
     const first = !myLight(app, reading);
+    queue({ k: 'light', id: reading, kind: k });
     setApp(a => ({ ...a, human: { ...a.human, lights: { ...a.human.lights, [reading]: k }, felt: a.human.felt.includes(reading) ? a.human.felt : [...a.human.felt, reading] } }));
     setPick(first && k === 'anliyorum');
     feel('light');
@@ -156,6 +170,7 @@ export default function Gokyuzu() {
   };
   const unlight = () => {
     if (!reading) return;
+    queue({ k: 'unlight', id: reading });
     setApp(a => { const lights = { ...a.human.lights }; delete lights[reading]; return { ...a, human: { ...a.human, lights, felt: a.human.felt.filter(x => x !== reading) } }; });
     setPick(false);
   };
@@ -193,7 +208,7 @@ export default function Gokyuzu() {
             </Pressable>
           ) : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <IconBtn name="history" label="Zaman yolculuğu" onPress={() => router.push('/travel')} />
+              {!LIVE && <IconBtn name="history" label="Zaman yolculuğu" onPress={() => router.push('/travel')} />}
               <IconBtn name="sun" label="İzlerin" onPress={() => router.push('/felt')} />
               <IconBtn name="shield" label="Gökyüzü nasıl çalışır" onPress={() => setSheet('intro')} />
             </View>
@@ -246,7 +261,14 @@ export default function Gokyuzu() {
         <Sheet onClose={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} label="Gökyüzü tanıtımı">
           <SheetHead title="Gökyüzü" onClose={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} />
           <View style={{ gap: 16, marginBottom: 18 }}>
-            <Feat icon="user" title="Profil yok" /><Feat icon="sun" title="Sayı yok" /><Feat icon="flag" title="Güvenlik" /><Feat icon="info" title="Demo" />
+            {LIVE ? (
+              <>
+                <Feat icon="user" title="Profil yok" sub="Kimin yazdığını kimse görmez, biz de göstermeyiz." />
+                <Feat icon="sun" title="Sayı yok" sub="Işıklar saat başı toplu gelir, kaç kişi olduğu yazmaz." />
+                <Feat icon="flag" title="Güvenlik" sub="Kişisel bilgiler gizlenir, bildirilen yazılar kalkar." />
+                <Feat icon="info" title="Yeni bir gökyüzü" sub="Az kişi varken boşluklarda örnekler görünür, ÖRNEK diye yazar." />
+              </>
+            ) : <><Feat icon="user" title="Profil yok" /><Feat icon="sun" title="Sayı yok" /><Feat icon="flag" title="Güvenlik" /><Feat icon="info" title="Demo" /></>}
           </View>
           <Btn title="Anladım" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, introSeen: true } })); setSheet(null); }} />
         </Sheet>
@@ -257,11 +279,17 @@ export default function Gokyuzu() {
           <View style={{ gap: 16, marginBottom: 18 }}>
             <Feat icon="pin" title="Kabaca, şehrin kadar" sub="Kesin konumun hiçbir yere gitmez." />
             <Feat icon="user" title="Yine profil yok" sub="Kim olduğu değil, sadece yakında olduğu." />
-            <Feat icon="clock" title="Gecikmeli gelir" sub="Yazılar birkaç saat sonra, karışık sırayla düşer." />
-            <Feat icon="info" title="Demo" sub="Şimdilik örnek yazılar; konum istenmez." />
+            {LIVE ? <Feat icon="up" title="Seninkiler de buraya düşer" sub="Açıkken bıraktıkların, yakınındakilerin gökyüzünde de görünür." />
+              : <Feat icon="clock" title="Gecikmeli gelir" sub="Yazılar birkaç saat sonra, karışık sırayla düşer." />}
+            {!LIVE && <Feat icon="info" title="Demo" sub="Şimdilik örnek yazılar; konum istenmez." />}
           </View>
           <View style={{ gap: 10 }}>
-            <Btn title="Aç" icon="pin" onPress={() => { setApp(a => ({ ...a, settings: { ...a.settings, near: true } })); setSheet(null); feel('success'); setTimeout(() => map.current?.fly(NEAR), 250); }} />
+            <Btn title="Aç" icon="pin" onPress={async () => {
+              const cell = LIVE ? await findCell(true) : null;
+              if (LIVE && !cell) { setSheet(null); toast('Konum izni olmadan açılamıyor. Ayarlar’dan izin verebilirsin.'); return; }
+              setApp(a => ({ ...a, settings: { ...a.settings, near: true, cell } })); setSheet(null); feel('success');
+              setTimeout(() => { void refreshSky(); map.current?.fly(NEAR); }, 250);
+            }} />
             <Btn title="Şimdi değil" kind="secondary" onPress={() => setSheet(null)} />
           </View>
         </Sheet>
@@ -288,11 +316,13 @@ export default function Gokyuzu() {
       {sheet && typeof sheet === 'object' && (
         <Sheet onClose={() => setSheet(null)} label="Bildir">
           <SheetHead title="Bildir" onClose={() => setSheet(null)} />
-          {([['flag', 'Zarar verici ya da tehlikeli', false], ['flag', 'Taciz ya da nefret içeriyor', false], ['shield', 'Kişisel bilgi içeriyor', false], ['eyeoff', 'Sadece gizle', true]] as [IconName, string, boolean][]).map(([ic, t, hide], i) => (
-            <Opt key={t} icon={ic} title={t} last={i === 3} onPress={() => {
+          {([['flag', 'Zarar verici ya da tehlikeli', 'zarar'], ['flag', 'Taciz ya da nefret içeriyor', 'taciz'], ['shield', 'Kişisel bilgi içeriyor', 'kisisel'], ['flag', 'Spam ya da reklam', 'spam'], ['user', 'Bu kişinin yazılarını bir daha gösterme', 'block'], ['eyeoff', 'Sadece gizle', 'hide']] as [IconName, string, string][]).map(([ic, t, why], i, all) => (
+            <Opt key={t} icon={ic} title={t} last={i === all.length - 1} onPress={() => {
               const id = sheet.report; setReading(null); setSheet(null);
               setApp(a => ({ ...a, human: { ...a.human, hidden: [...a.human.hidden, id] } }));
-              toast(hide ? 'Gizlendi. Bunu bir daha görmeyeceksin.' : 'Bildirildi (demo). Bunu bir daha görmeyeceksin.');
+              if (why === 'hide') queue({ k: 'hide', id });
+              else queue({ k: 'report', id, reason: why === 'block' ? 'diger' : why as 'zarar' | 'taciz' | 'kisisel' | 'spam', block: why === 'block' });
+              toast(why === 'hide' ? 'Gizlendi. Bunu bir daha görmeyeceksin.' : why === 'block' ? 'Bu kişinin yazılarını artık görmeyeceksin.' : LIVE ? 'Bildirildi. Bunu bir daha görmeyeceksin.' : 'Bildirildi (demo). Bunu bir daha görmeyeceksin.');
             }} />
           ))}
         </Sheet>

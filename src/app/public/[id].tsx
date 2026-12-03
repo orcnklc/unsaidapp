@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { curVersion, isSealed, publish, redact, textOfBlocks } from '../../domain/rules.ts';
-import { oneLine } from '../../domain/human.ts';
+import { SKY_THEMES, THEME_LABEL, guessTheme, oneLine } from '../../domain/human.ts';
+import { LIVE } from '../../config';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { feel } from '../../ui/feel';
-import { Btn, Chip, IconBtn, T } from '../../ui/kit';
+import { Btn, Chip, IconBtn, T, tick } from '../../ui/kit';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { EASE, SPRING } from '../../ui/motion';
@@ -31,6 +32,7 @@ export default function Public() {
   const { height: H } = useWindowDimensions();
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'gather' | 'launch'>('idle');
+  const [theme, setTheme] = useState<string | null>(null);
   const mirror = useRef<WordMirrorRef>(null);
   const bubble = useRef<ComponentRef<typeof View>>(null);
   const [center, setCenter] = useState<{ x: number; y: number } | null>(null);
@@ -46,11 +48,12 @@ export default function Public() {
   const red = oneLine(redact(txt));
   const hid = redact(txt) !== txt;
   const other = (curVersion(u)?.blocks ?? []).some(b => b.type !== 'text');
+  const corner = theme ?? guessTheme(red);
 
   const send = () => {
     if (!consent) return;
     feel('light');
-    const done = () => { update(publish(u, txt, now())); router.back(); hud('globe', 'Gönderildi'); };
+    const done = () => { const p = publish(u, txt, now()); update({ ...p, public: p.public && { ...p.public, theme: corner } }); router.back(); hud('globe', 'Gönderildi'); };
     if (reduce || !bubble.current || !mirror.current) { done(); return; }
     bubble.current.measureInWindow((bx, by, bw, bh) => {
       const cx = bx + bw / 2, cy = by + bh / 2;
@@ -71,7 +74,7 @@ export default function Public() {
     <Animated.View style={[{ flex: 1, paddingTop: insets.top }, st]}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
         <IconBtn name="close" label="Kapat" onPress={() => router.back()} />
-        <View style={{ flex: 1, alignItems: 'center' }}><Chip center icon="globe" label="Gökyüzü · DEMO" /></View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Chip center icon="globe" label={LIVE ? 'Gökyüzü' : 'Gökyüzü · DEMO'} /></View>
         <View style={{ width: 40 }} />
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 22 }}>
@@ -95,6 +98,20 @@ export default function Public() {
               </View>
               {hid && <Chip tone="slate" icon="shield" label="Kişisel bilgiler gizlendi" />}
             </View>
+            <View style={{ gap: 10 }}>
+              <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>HANGİ KÖŞEYE?</T>
+              <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {SKY_THEMES.map(k => {
+                  const on = corner === k;
+                  return (
+                    <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tick(); setTheme(k); }}
+                      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center', backgroundColor: on ? 'rgba(255,226,179,0.14)' : C.fill1, borderWidth: 1, borderColor: on ? '#FFE2B3' : 'transparent', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+                      <T style={{ fontSize: 15, fontWeight: on ? '600' : '500', color: on ? '#FFE2B3' : C.ink2 }}>{THEME_LABEL[k]}</T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
             <View style={{ backgroundColor: C.fill1, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 4 }}>
               <Info icon="user" text="Profil yok. Adın hiçbir yerde görünmez." />
               <Info icon="shield" text="İsim, telefon ve linkler kendiliğinden gizlenir." />
@@ -107,7 +124,7 @@ export default function Public() {
       </ScrollView>
       {!!txt && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 + insets.bottom, gap: 10 }}>
-          <Check on={consent} onChange={setConsent}><T style={{ flex: 1, fontSize: 15 }}>Herkesin okuyabileceğini biliyorum.</T></Check>
+          <Check on={consent} onChange={setConsent}><T style={{ flex: 1, fontSize: 15 }}>{LIVE ? 'Herkesin okuyabileceğini biliyorum. Kimseyi incitmeyecek, kimsenin bilgisini paylaşmayacağım.' : 'Herkesin okuyabileceğini biliyorum.'}</T></Check>
           <Btn title="Gökyüzüne gönder" icon="up" disabled={!consent || phase !== 'idle'} onPress={send} />
         </View>
       )}
