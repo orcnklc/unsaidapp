@@ -78,9 +78,9 @@ export const thoughtById = (id: string): Thought | undefined => REMOTE[id] ?? PO
 /** a sample is shown as one ("Örnek") once the sky is real */
 export const isSample = (h: Thought) => LIVE_MODE && !h.remote && !h.mine;
 
-const RING: [string, string][] = [['aile', 'Aile kıyısı'], ['ozlem', 'Özlem denizi'], ['degisim', 'Değişim geçidi'], ['umut', 'Umut tepesi'], ['gurur', 'Gurur bahçesi'], ['sevgi', 'Sevgi koyu']];
+const RING: [string, string][] = [['aile', 'Aile'], ['ozlem', 'Özlem'], ['degisim', 'Değişim'], ['umut', 'Umut'], ['gurur', 'Gurur'], ['sevgi', 'Sevgi']];
 export const REGIONS: [string, string][] = [...RING, [NEAR, 'Yakınımdakiler']];
-export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni gelenler'], ...REGIONS]);
+export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni'], ...REGIONS]);
 export const REGION_HUE: Record<string, number> = { aile: 1, ozlem: 3, degisim: 2, umut: 5, gurur: 0, sevgi: 4, yeni: 0, yakin: 4 };
 export const REGION_C: Record<string, { x: number; y: number }> = {
   ...Object.fromEntries(RING.map(([k], i) => { const a = ((-90 + i * 60) * Math.PI) / 180; return [k, { x: Math.round(Math.cos(a) * 780), y: Math.round(Math.sin(a) * 780) }]; })),
@@ -105,7 +105,17 @@ export function findThought(id: string, app: AppState, list: Unsaid[]): Thought 
   return humanPool(app, list).find(h => h.id === id) || thoughtById(id);
 }
 
-const gone = (H: HumanState, id: string, reading: string | null) => id !== reading && (H.seen.includes(id) || H.hidden.includes(id));
+const gone = (H: HumanState, id: string, reading: string | null) => id !== reading && ((!LIVE_MODE && H.seen.includes(id)) || H.hidden.includes(id));
+/** read but still in the sky (live): it stays, dimmed, until an unread one needs its place */
+const unread = (H: HumanState, id: string) => !H.seen.includes(id);
+/** second pass: unread ones still waiting take the places of read ones, oldest read first */
+function makeRoom(arr: (string | null)[], queue: string[], H: HumanState, reading: string | null, arrived: string[], used?: Set<string>) {
+  if (!LIVE_MODE) return;
+  for (let i = 0; i < arr.length && queue.length; i++) {
+    const cur = arr[i];
+    if (cur && cur !== reading && !unread(H, cur)) { const nx = queue.shift()!; arr[i] = nx; used?.add(nx); arrived.push(nx); }
+  }
+}
 /**
  * Stable slots: a read pearl leaves an empty slot that the region's next unread one drifts into.
  * Returns the new state and which ids just arrived (they animate in).
@@ -115,7 +125,8 @@ export function fillSlots(H: HumanState, reading: string | null): { H: HumanStat
   const used = new Set(Object.values(slots).flat().filter(Boolean) as string[]);
   for (const [th] of REGIONS) {
     const arr = (slots[th] || []).slice(0, SLOTS); while (arr.length < SLOTS) arr.push(null);
-    const real = remoteList().filter(h => h.th === th && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    const real = remoteList().filter(h => h.th === th && !gone(H, h.id, reading) && !used.has(h.id))
+      .sort((a, b) => Number(unread(H, b.id)) - Number(unread(H, a.id)) || (b.at ?? 0) - (a.at ?? 0));
     const samples = LIVE_MODE ? [] : POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
     const queue = [...real, ...samples];
     for (let i = 0; i < SLOTS; i++) {
@@ -123,11 +134,13 @@ export function fillSlots(H: HumanState, reading: string | null): { H: HumanStat
       const bump = !!cur && cur !== reading && !!POOL_BY_ID[cur] && (LIVE_MODE || !!queue[0]?.remote);
       if (!cur || gone(H, cur, reading) || bump) { const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { used.add(nx.id); if (cur) arrived.push(nx.id); } }
     }
+    makeRoom(arr, queue.filter(h => unread(H, h.id)).map(h => h.id), H, reading, arrived, used);
     slots[th] = arr;
   }
   const nw = (slots.yeni || []).slice(0, SLOTS_NEW); while (nw.length < SLOTS_NEW) nw.push(null);
   const nq = H.newIds.filter(id => !gone(H, id, reading) && !nw.includes(id) && (!LIVE_MODE || !POOL_BY_ID[id]));
   for (let i = 0; i < SLOTS_NEW; i++) { if (!nw[i] || gone(H, nw[i]!, reading) || (LIVE_MODE && !!POOL_BY_ID[nw[i]!])) { const nx = nq.shift() || null; nw[i] = nx; if (nx) arrived.push(nx); } }
+  makeRoom(nw, nq.filter(id => unread(H, id)), H, reading, arrived);
   slots.yeni = nw;
   return { H: { ...H, slots }, arrived };
 }

@@ -36,13 +36,15 @@ type Props = {
   arrived: Set<string>;
   glow(h: Thought): number;
   twin(h: Thought): boolean;
+  /** read already: it stays, but dim */
+  read?(h: Thought): boolean;
   onOpen(p: Placed): void;
   onCam(c: HCam): void;
   onRegion(r: string | null): void;
 };
 
 /** v3's sky map: six regions around "Yeni gelenler", each a soft nebula with its anonymous stars. */
-export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, onOpen, onCam, onRegion }, ref) {
+export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion }, ref) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -123,7 +125,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             {all.map(([k]) => <Nebula key={k} k={k} on={reg === k} />)}
             {regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
-            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} onOpen={onOpen} />)}
+            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen} />)}
           </Animated.View>
         </View>
       </GestureDetector>
@@ -164,7 +166,7 @@ function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
-function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; onOpen(p: Placed): void }) {
+function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void }) {
   const reduce = useReducedMotion();
   const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
   const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0), ping = useSharedValue(1), dm = useSharedValue(dim ? 1 : 0);
@@ -188,7 +190,9 @@ function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; read
   }, [reading, reduce, ring, ping]);
   // while you read one star, the others step back
   useEffect(() => { dm.set(withTiming(dim ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [dim, reduce, dm]);
-  const ds = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * dm.get() }));
+  // a read one stays where it is, dimmed and a little smaller
+  const fade = faded ? 0.36 : 1, shrink = faded ? 0.82 : 1;
+  const ds = useAnimatedStyle(() => ({ opacity: fade * (1 - 0.55 * dm.get()), transform: [{ scale: shrink }] }));
   const ps = useAnimatedStyle(() => ({ opacity: 0.9 * (1 - ping.get()), transform: [{ scale: 1 + 1.6 * ping.get() }] }));
   const float = useAnimatedStyle(() => ({ opacity: Math.min(1, a.get() * 3), transform: [{ translateY: -3 + bob.get() * 6 }, { scale: Math.max(0.02, a.get()) }] }));
   const halo = useAnimatedStyle(() => ({ opacity: GLOW[glow] * (0.85 + 0.15 * g.get()), transform: [{ scale: 0.96 + 0.08 * g.get() }] }));
@@ -196,7 +200,7 @@ function Star({ p, reading, dim, arrive, glow, twin, onOpen }: { p: Placed; read
   const os = useAnimatedStyle(() => ({ transform: [{ rotate: `${orb.get() * 360}deg` }] }));
   const hs = s * 2.24;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={p.h.mine ? 'Senin bıraktığın Unsaid' : p.region === 'yeni' ? 'Yeni bir Unsaid' : 'Anonim bir Unsaid'} onPress={() => onOpen(p)}
+    <Pressable accessibilityRole="button" accessibilityLabel={p.h.mine ? 'Senin bıraktığın Unsaid' : faded ? 'Okuduğun bir Unsaid' : p.region === 'yeni' ? 'Yeni bir Unsaid' : 'Anonim bir Unsaid'} onPress={() => onOpen(p)}
       style={{ position: 'absolute', left: p.x - Math.max(44, s) / 2, top: p.y - Math.max(44, s) / 2, width: Math.max(44, s), height: Math.max(44, s), alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, float, ds]}>
         {glow > 0 && (

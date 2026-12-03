@@ -102,7 +102,7 @@ export default function Gokyuzu() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion]);
-  const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni gelenler'] as [string, string], ...REGIONS].map(([key, label]) => ({
+  const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni'] as [string, string], ...REGIONS].map(([key, label]) => ({
     key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean) && (key !== NEAR || nearOn), locked: key === NEAR && !nearOn,
   })), [past, filled.H.slots, nearOn]);
 
@@ -179,7 +179,9 @@ export default function Gokyuzu() {
     setPick(false);
   };
   const random = () => {
-    const pool2 = placed.filter(p => !p.h.mine && !(past ? pastRead.has(p.h.id) : app.human.seen.includes(p.h.id)));
+    const fresh2 = placed.filter(p => !p.h.mine && !(past ? pastRead.has(p.h.id) : app.human.seen.includes(p.h.id)));
+    // live: when everything here is read, read ones open again
+    const pool2 = fresh2.length || !LIVE || past ? fresh2 : placed.filter(p => !p.h.mine && p.h.id !== reading);
     if (!pool2.length) { toast(LIVE && !placed.some(p => !p.h.mine) ? 'Henüz kimse bir şey bırakmadı. İlk sen bırakabilirsin.' : 'Okunmamış Unsaid kalmadı.'); return; }
     const p = pool2[Math.floor(Math.random() * pool2.length)];
     map.current?.focus(p.x, p.y); tick();
@@ -192,7 +194,7 @@ export default function Gokyuzu() {
   return (
     <View style={{ flex: 1 }}>
       <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
-        glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)}
+        glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)} read={h => LIVE && !past && !h.mine && h.id !== reading && app.human.seen.includes(h.id)}
         onOpen={openThought} onCam={c => { if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion} />
       {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
 
