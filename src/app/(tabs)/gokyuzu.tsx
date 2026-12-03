@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  NEAR, REGIONS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  NEAR, REGIONS, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   thoughtById,
 } from '../../domain/human.ts';
 import { LIVE } from '../../config';
@@ -94,7 +94,11 @@ export default function Gokyuzu() {
       return out;
     }
     for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { const h = id ? thoughtById(id) : undefined; if (h) out.push({ h, ...slotPos(k, i), region: k }); });
-    pool.filter(h => h.mine).forEach((h, i) => { const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' }); });
+    pool.filter(h => h.mine).forEach((h, i) => {
+      // yours sit in the corner you chose, just past the others there
+      if (h.th && REGION_C[h.th]) { out.push({ h, ...slotPos(h.th, SLOTS + i), region: h.th }); return; }
+      const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' });
+    });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion]);

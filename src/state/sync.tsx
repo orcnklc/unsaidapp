@@ -11,6 +11,7 @@ import { ensureSession, supabase } from '../net/supabase';
 import { SkyRefused, fetchSky, myPosts, publishPost, sendEcho, sendOp, withdrawPost } from '../net/sky';
 import { useStore } from './store';
 import { installErrorReporting } from '../net/errors';
+import { findCell } from '../net/near';
 
 setLiveMode(LIVE);
 if (LIVE) installErrorReporting();
@@ -52,6 +53,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     wiping.current = true;
     void clearAll().then(() => setApp(a => ({ ...a, fresh: 1, liveSince: now() }))).finally(() => { wiping.current = false; });
   }, [ready, app.fresh, clearAll, setApp, now]);
+
+  /* once, right after the welcome: the rough area, so "Yakınımdakiler" just works */
+  useEffect(() => {
+    if (!LIVE || !ready || !app.fresh || !app.onboarded || app.locAsked) return;
+    setApp(a => ({ ...a, locAsked: true }));
+    void findCell(true).then(cell => { if (cell) setApp(a => ({ ...a, settings: { ...a.settings, near: true, cell } })); }).catch(() => {});
+  }, [ready, app.fresh, app.onboarded, app.locAsked, setApp]);
 
   const refreshSky = useCallback(async () => {
     if (!LIVE) return;

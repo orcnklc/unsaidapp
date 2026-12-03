@@ -98,7 +98,7 @@ export const thoughtHue = (id: string) => [3, 2, 0, 4, 5, 1][hash(id) % 6];
 export const oneLine = (t: string) => t.replace(/\s*\n+\s*/g, ' ').trim();
 
 export function humanPool(app: AppState, list: Unsaid[]): Thought[] {
-  const mine = list.filter(e => e.public && e.public.state === 'published').map(e => ({ id: 'me_' + e.id, t: oneLine(e.public!.text), th: null, mine: true, eid: e.id }));
+  const mine = list.filter(e => e.public && e.public.state === 'published').map(e => ({ id: 'me_' + e.id, t: oneLine(e.public!.text), th: e.public!.theme ?? null, mine: true, eid: e.id }));
   return [...(LIVE_MODE ? [] : HUMAN.filter(h => !app.human.hidden.includes(h.id))), ...mine];
 }
 export function findThought(id: string, app: AppState, list: Unsaid[]): Thought | undefined {

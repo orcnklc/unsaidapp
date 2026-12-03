@@ -158,6 +158,8 @@ export interface AppState {
   liveSince?: number;
   /** set once the phone was wiped clean for the real test (everything before it was samples and tries) */
   fresh?: number;
+  /** the location question was asked once, right after the first welcome */
+  locAsked?: boolean;
   /** sky actions waiting for a connection: lights, reports, hides */
   outbox?: SkyOp[];
 }
