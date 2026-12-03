@@ -67,11 +67,11 @@ export function ThoughtCard(p: Props) {
     <Portal>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <Pressable accessibilityLabel="Kapat" onPress={p.onClose} style={StyleSheet.absoluteFill}>
-          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} locations={[0, 0.3, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
         </Pressable>
         <GestureDetector gesture={pan}>
           <Animated.View accessibilityViewIsModal accessibilityLabel="Unsaid"
-            style={[{ position: 'absolute', left: 10, right: 10, bottom: 10 + insets.bottom, maxHeight: '74%', paddingTop: 8, paddingBottom: 18, paddingHorizontal: 16, gap: 12, borderRadius: 18, backgroundColor: 'rgba(12,12,19,0.97)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 25, shadowOffset: { width: 0, height: -10 } }, card]}>
+            style={[{ position: 'absolute', left: 10, right: 10, bottom: 10 + insets.bottom, maxHeight: '74%', paddingTop: 8, paddingBottom: 18, paddingHorizontal: 16, gap: 12, borderRadius: 18, backgroundColor: '#0C0C13', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 25, shadowOffset: { width: 0, height: -10 } }, card]}>
             <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(238,236,246,0.22)', marginTop: 2, marginBottom: -2 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
               <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>{h.mine ? 'SENİN' : (THEME_LABEL[h.th ?? ''] ?? '').toLocaleUpperCase('tr-TR')}</T>
@@ -97,57 +97,64 @@ export function ThoughtCard(p: Props) {
                 <Pill label="Geri çek" onPress={p.onWithdraw} />
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <View style={{ flex: 1, gap: 10 }}>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!p.lit, expanded: p.pickOpen }} onPress={() => (p.lit ? p.onTogglePick() : p.onLight('anliyorum'))}
-                      style={({ pressed }) => ({ flex: 1, minHeight: 36, borderRadius: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, backgroundColor: p.lit ? 'rgba(255,214,150,0.16)' : C.fill1, borderWidth: p.lit ? 1 : 0, borderColor: 'rgba(255,220,160,0.5)', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-                      <Icon name="sun" size={14} color={p.lit ? '#FFE2B3' : C.ink2} />
-                      <T numberOfLines={1} style={{ fontSize: 13, fontWeight: '500', color: p.lit ? '#FFE2B3' : C.ink2 }}>{p.lit ? LIGHT_LABEL[p.lit] : 'Anlıyorum'}</T>
-                      {p.lit && <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}><Icon name={p.pickOpen ? 'close' : 'more'} size={14} color="#FFE2B3" /></View>}
-                    </Pressable>
-                    {/* one door: "Bende de" steps out once you have felt it (or when yours already exists), always lit up */}
-                    {(p.twinId || (p.lit && !p.pickOpen)) && (
-                      <Animated.View entering={reduce ? undefined : FadeIn.duration(350)} style={{ flex: 1 }}>
-                        <Pill icon="twin" label={p.twinId ? 'Seninki' : 'Bende de'} on onPress={p.twinId ? p.onOpenTwin : p.onEcho} />
-                      </Animated.View>
-                    )}
-                  </View>
-                  {p.pickOpen && (
-                    <Animated.View entering={FadeIn.duration(350)} accessibilityRole="radiogroup" accessibilityLabel="Bir söz seç" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', paddingTop: 2 }}>
+              <View style={{ gap: 10 }}>
+                {/* the words: a clean left-aligned set; picking one closes it */}
+                {p.pickOpen && (
+                  <Animated.View entering={reduce ? undefined : FadeIn.duration(250)} style={{ gap: 10 }}>
+                    <T style={{ fontSize: 11, letterSpacing: 1.54, color: C.ink3, fontWeight: '600' }}>BİR SÖZ BIRAK</T>
+                    <View accessibilityRole="radiogroup" accessibilityLabel="Bir söz seç" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {LIGHTS.map(([k, l]) => {
                         const on = p.lit === k;
                         return (
-                          <Pressable key={k} accessibilityRole="radio" aria-checked={on} onPress={() => p.onLight(k)}
+                          <Pressable key={k} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on }} onPress={() => { tick(); p.onLight(k); }}
                             style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', backgroundColor: on ? '#FFE2B3' : C.fill1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-                            <T style={{ fontSize: 14, fontWeight: '500', color: on ? '#2A1D05' : C.ink2 }}>{l}</T>
+                            <T style={{ fontSize: 15, fontWeight: '500', color: on ? '#2A1D05' : C.ink }}>{l}</T>
                           </Pressable>
                         );
                       })}
-                      {!p.twinId && (
-                        <Pressable accessibilityRole="button" accessibilityLabel="Bende de: kendi sözünle yaz" onPress={() => { tick(); p.onEcho(); }}
-                          style={({ pressed }) => ({ width: '100%', minHeight: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, backgroundColor: 'rgba(190,180,255,0.14)', borderWidth: 1, borderColor: 'rgba(200,190,255,0.45)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                          <Icon name="twin" size={16} color="#fff" />
-                          <View style={{ flex: 1 }}>
-                            <T style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>Bende de</T>
-                            <T style={{ fontSize: 12.5, color: 'rgba(238,236,246,0.7)' }}>Senin de var mı? Kendi sözünle yaz.</T>
-                          </View>
-                          <Icon name="chev" size={14} color="rgba(238,236,246,0.7)" />
-                        </Pressable>
-                      )}
-                      {p.lit && (
-                        <Pressable accessibilityRole="button" onPress={p.onUnlight} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: C.ink3 }}>
-                          <T style={{ fontSize: 14, fontWeight: '500', color: C.ink2 }}>Geri al</T>
-                        </Pressable>
-                      )}
-                    </Animated.View>
+                    </View>
+                  </Animated.View>
+                )}
+                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                  {p.pickOpen ? (
+                    <>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Tamam" onPress={() => { tick(); p.onTogglePick(); }}
+                        style={({ pressed }) => ({ flex: 1, minHeight: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(255,214,150,0.14)', borderWidth: 1, borderColor: 'rgba(255,220,160,0.45)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                        <Icon name="check" size={16} color="#FFE2B3" />
+                        <T style={{ fontSize: 15, fontWeight: '600', color: '#FFE2B3' }}>Tamam</T>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Geri al" onPress={() => { tick(); p.onUnlight(); }}
+                        style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center', backgroundColor: C.fill1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                        <T style={{ fontSize: 15, fontWeight: '500', color: C.ink2 }}>Geri al</T>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable accessibilityRole="button" accessibilityLabel={p.lit ? `Işığın: ${LIGHT_LABEL[p.lit]}. Değiştir` : 'Anlıyorum'} accessibilityState={{ selected: !!p.lit, expanded: false }}
+                      onPress={() => { tick(); if (p.lit) p.onTogglePick(); else p.onLight('anliyorum'); }}
+                      style={({ pressed }) => ({ flex: 1, minHeight: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14, backgroundColor: p.lit ? 'rgba(255,214,150,0.14)' : C.fill1, borderWidth: 1, borderColor: p.lit ? 'rgba(255,220,160,0.45)' : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <Icon name="sun" size={16} color={p.lit ? '#FFE2B3' : C.ink} />
+                      <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: p.lit ? '#FFE2B3' : C.ink }}>{p.lit ? LIGHT_LABEL[p.lit] : 'Anlıyorum'}</T>
+                      {!!p.lit && <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chev" size={12} color="#FFE2B3" /></View>}
+                    </Pressable>
+                  )}
+                  {p.canNext && (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Sonraki" onPress={() => { out.set(withTiming(1, { duration: 220, easing: EASE })); leaveNext(); }}
+                      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+                      <Icon name="arrow" size={20} color="#0b0b12" />
+                    </Pressable>
                   )}
                 </View>
-                {p.canNext && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Sonraki" onPress={() => { out.set(withTiming(1, { duration: 220, easing: EASE })); leaveNext(); }}
-                    style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
-                    <Icon name="arrow" size={20} color="#0b0b12" />
-                  </Pressable>
+                {/* "Bende de" steps out once you have felt it, on its own full row, always lit up */}
+                {(p.twinId || p.lit) && (
+                  <Animated.View entering={reduce ? undefined : FadeIn.duration(300)}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={p.twinId ? 'Seninki' : 'Bende de: kendi sözünle yaz'} onPress={() => { tick(); if (p.twinId) p.onOpenTwin(); else p.onEcho(); }}
+                      style={({ pressed }) => ({ minHeight: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, backgroundColor: 'rgba(190,180,255,0.14)', borderWidth: 1, borderColor: 'rgba(200,190,255,0.45)', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <Icon name="twin" size={16} color="#fff" />
+                      <T style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>{p.twinId ? 'Seninki' : 'Bende de'}</T>
+                      <T numberOfLines={1} style={{ flex: 1, fontSize: 14, color: 'rgba(238,236,246,0.65)' }}>{p.twinId ? 'Senin yazdığın' : 'Senin de var mı?'}</T>
+                      <Icon name="chev" size={13} color="rgba(238,236,246,0.65)" />
+                    </Pressable>
+                  </Animated.View>
                 )}
               </View>
             )}

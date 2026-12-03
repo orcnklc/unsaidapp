@@ -212,7 +212,8 @@ export default function Gokyuzu() {
         </Animated.View>
       )}
 
-      <View style={{ position: 'absolute', zIndex: 10, right: 14, bottom: 160, borderRadius: 14, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair, overflow: 'hidden' }}>
+      {/* while a card is open, the map's own controls step out of the way (they showed through the card) */}
+      <View pointerEvents={reader ? 'none' : 'auto'} style={{ opacity: reader ? 0 : 1, position: 'absolute', zIndex: 10, right: 14, bottom: 160, borderRadius: 14, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair, overflow: 'hidden' }}>
         {([['in', 'plus', 'Yakınlaştır'], ['out', 'minus', 'Uzaklaştır'], ['fit', 'fit', 'Bütün haritayı gör']] as const).map(([d, ic, label], i) => (
           <Pressable key={d} accessibilityRole="button" accessibilityLabel={label} onPress={() => { tick(); map.current?.zoom(d); }}
             style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: C.hair, backgroundColor: pressed ? C.fill1 : 'transparent' })}>
@@ -221,7 +222,7 @@ export default function Gokyuzu() {
         ))}
       </View>
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 90 + Math.max(0, insets.bottom - 14), flexDirection: 'row', gap: 10, zIndex: 6 }}>
+      <View pointerEvents={reader ? 'none' : 'box-none'} style={{ opacity: reader ? 0 : 1, position: 'absolute', left: 16, right: 16, bottom: 90 + Math.max(0, insets.bottom - 14), flexDirection: 'row', gap: 10, zIndex: 6 }}>
         <Btn title="Rastgele aç" icon="echo" onPress={random} style={{ flex: 1, paddingHorizontal: 12 }} />
         {past
           ? <Btn title="Başka zaman" icon="history" kind="secondary" onPress={() => router.push('/travel')} style={{ flex: 1, paddingHorizontal: 12, backgroundColor: 'rgba(16,16,24,0.85)' }} />
