@@ -86,7 +86,9 @@ export function seal(u: Unsaid, ts: number, now: number, opts: { remind?: boolea
   if (ts <= now) throw new RuleError('Geçmiş bir tarih seçilemez. İleri bir zaman seçin.');
   const base = u.state === 'draft' ? keep(u, now) : u;
   const next: Unsaid = { ...base, state: 'sealed', sealedUntil: ts, sealedAt: ext ? base.sealedAt : now, earlyAt: null, sealTz: opts.tz ?? base.sealTz, updatedAt: now };
+  // a reminder can only bring you back to something you can open: it goes to the opening time, or it goes away
   if (opts.remind) next.reminder = { at: ts, state: 'scheduled' };
+  else if (base.reminder?.state === 'scheduled' && base.reminder.at < ts) next.reminder = { ...base.reminder, state: 'cancelled' };
   return next;
 }
 
@@ -100,6 +102,7 @@ export function crack(u: Unsaid, now: number): Unsaid {
 
 export function remind(u: Unsaid, at: number, now: number): Unsaid {
   if (at <= now) throw new RuleError('Geçmiş bir zaman seçilemez.');
+  if (isSealed(u) && at < (u.sealedUntil ?? 0)) throw new RuleError('Mühürlüyken yalnızca açılış zamanına hatırlatma kurulabilir.');
   const base = u.state === 'draft' ? keep(u, now) : u;
   return { ...base, reminder: { at, state: 'scheduled' }, updatedAt: now };
 }

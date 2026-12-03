@@ -9,7 +9,7 @@ import { useStore } from '../../state/store';
 import { ui } from '../../state/ui';
 import type { Unsaid } from '../../domain/types.ts';
 import {
-  GRANT_LABEL, activeGrants, cancelReminder, crack, curVersion, duplicate, entryLabel, grantState, isSealed, keep, nonEmpty, removeReflection, sealReady, setPublicState,
+  GRANT_LABEL, activeGrants, blocksEmpty, cancelReminder, crack, curVersion, duplicate, entryLabel, grantState, isSealed, keep, nonEmpty, removeReflection, sealReady, setPublicState,
 } from '../../domain/rules.ts';
 import { fmtD, fmtDT, fmtLong, fmtShort, up } from '../../domain/format.ts';
 import { useFeedback } from '../../ui/feedback';
@@ -166,8 +166,8 @@ export default function Detail() {
               {draft ? (
                 <>
                   <Act icon="edit" label="Devam et" onPress={edit} />
-                  <Act icon="lock" label="Gizli tut" onPress={() => { update(keep(u, clock())); hud('lock', 'Gizli tutuldu'); }} />
-                  <Act icon="clock" label="Mühürle" onPress={() => setSheet('seal')} />
+                  <Act icon="lock" label="Gizli tut" onPress={() => { if (blocksEmpty(u.draft ?? [])) { toast('Önce bir şey yaz ya da ekle.'); return; } update(keep(u, clock())); hud('lock', 'Gizli tutuldu'); }} />
+                  <Act icon="clock" label="Mühürle" onPress={() => { if (blocksEmpty(u.draft ?? [])) { toast('Önce bir şey yaz ya da ekle.'); return; } setSheet('seal'); }} />
                   <Act icon="wind" label="Unut" onPress={() => setSheet('del')} />
                 </>
               ) : (
@@ -285,6 +285,8 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
           <H3 icon="globe">Gökyüzünde</H3>
           <Chip tone={p.state === 'published' ? 'sage' : p.state === 'pending' ? 'sand' : 'default'} label={PUB_LABEL[p.state]} />
         </View>
+        {/* the sky keeps the words as they were when you let them go; later edits stay with you */}
+        {['pending', 'published'].includes(p.state) && p.versionSeq !== curVersion(u).seq && <T style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{`Gökyüzündeki ${p.versionSeq === 1 ? 'orijinal' : 'sürüm ' + p.versionSeq}. Sonraki düzenlemeler yalnızca sende.`}</T>}
         {lights.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>}
         {lights.length > 0 && notes.map(n => <NoteRow key={n.id} t={n.t} onHide={() => onHideNote(n.id)} />)}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { Unsaid } from '../../domain/types.ts';
-import { DAY, cancelReminder, remind } from '../../domain/rules.ts';
+import { DAY, cancelReminder, isSealed, remind } from '../../domain/rules.ts';
 import { fmtLong } from '../../domain/format.ts';
 import { Btn, T } from '../kit';
 import { C } from '../theme';
@@ -24,6 +24,20 @@ export function RemindSheet({ u, now, onClose, onSet }: { u: Unsaid; now: number
   const [custom, setCustom] = useState(Math.floor((now + 2 * DAY) / 60000) * 60000);
   const [err, setErr] = useState<string | null>(null);
   const ts = remDate(opt, custom, now);
+  // sealed: the only reminder that makes sense is the moment it can be opened
+  if (isSealed(u) && u.sealedUntil) {
+    const on = u.reminder?.state === 'scheduled';
+    return (
+      <Sheet onClose={onClose} label="Hatırlatma">
+        <SheetHead title="Hatırlatma" sub={`Mühür ${fmtLong(u.sealedUntil)} açılır.`} onClose={onClose} />
+        <View style={{ gap: 10, paddingBottom: 8 }}>
+          {on
+            ? <Btn title="Hatırlatmayı kaldır" kind="secondary" onPress={() => onSet(cancelReminder(u, now), true)} />
+            : <Btn title="Açılınca hatırlat" icon="bell" onPress={() => { void askNotifyPermission(); onSet(remind(u, u.sealedUntil!, now)); }} />}
+        </View>
+      </Sheet>
+    );
+  }
   return (
     <Sheet onClose={onClose} label="Hatırlat">
       <SheetHead title="Hatırlat" onClose={onClose} />

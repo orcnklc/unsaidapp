@@ -19,7 +19,7 @@ export default function Felt() {
   const { toast } = useFeedback();
   const insets = useSafeAreaInsets();
   const mine = items.filter(e => e.public && ['pending', 'published'].includes(e.public.state)).sort((a, b) => (b.public!.at || 0) - (a.public!.at || 0));
-  const lit = Object.keys(app.human.lights).map(id => POOL_BY_ID[id]).filter(Boolean);
+  const lit = Object.keys(app.human.lights).filter(id => !app.human.hidden.includes(id)).map(id => POOL_BY_ID[id]).filter(Boolean);
   const [tab, setTab] = useState<'in' | 'out' | 'read'>(tab0 ?? (mine.length ? 'in' : 'out'));
   // what you read in the sky, newest first: a read star never comes back, so here is where you find it again
   const read = [...app.human.seen].reverse().filter(id => !app.human.hidden.includes(id)).map(id => POOL_BY_ID[id]).filter(Boolean).slice(0, 40);

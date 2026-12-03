@@ -35,7 +35,7 @@ export function SealSheet({ u, now, preset = '7d', onClose, onSealed }: { u: Uns
     try { const next = seal(u, ts, now, { remind, tz: TZ }); void askNotifyPermission(); onSealed(next); }
     catch (e) {
       if (!(e instanceof RuleError)) throw e;
-      setErr(ext && ts <= (u.sealedUntil ?? 0) ? `Mühürlüyken açılış yalnızca ileri alınabilir. ${fmtDT(u.sealedUntil ?? 0)} sonrasını seç.` : 'Geçmiş bir tarih seçilemez. İleri bir zaman seç.');
+      setErr(ext && ts <= (u.sealedUntil ?? 0) ? `Mühürlüyken açılış yalnızca ileri alınabilir. ${fmtDT(u.sealedUntil ?? 0)} sonrasını seç.` : ts <= now ? 'Geçmiş bir tarih seçilemez. İleri bir zaman seç.' : e.message);
     }
   };
   return (
@@ -54,6 +54,8 @@ export function SealSheet({ u, now, preset = '7d', onClose, onSealed }: { u: Uns
         </View>
         {!!err && <T style={{ color: C.danger, fontSize: 14 }}>{err}</T>}
         <Check on={remind} onChange={setRemind}><Icon name="bell" size={16} /><T style={{ fontSize: 15 }}>Açılınca hatırlat</T></Check>
+        {/* say what happens to a reminder that would ring while it is still sealed */}
+        {u.reminder?.state === 'scheduled' && u.reminder.at < ts && <Note icon="bell" text={remind ? 'Önceki hatırlatma açılış anına taşınır' : 'Önceki hatırlatma kalkar'} />}
         {u.public?.state === 'published' && <Note icon="globe" text="Gökyüzünde kalır" />}
         {grants > 0 && <Note icon="info" text={`${grants} paylaşım açık kalır`} />}
         <HoldButton label="Basılı tut" icon="lock" onDone={confirm} />
@@ -62,7 +64,7 @@ export function SealSheet({ u, now, preset = '7d', onClose, onSealed }: { u: Uns
   );
 }
 
-function Note({ icon, text }: { icon: 'globe' | 'info'; text: string }) {
+function Note({ icon, text }: { icon: 'globe' | 'info' | 'bell'; text: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: 'rgba(255,215,160,0.09)' }}>
       <Icon name={icon} size={18} color={C.warm} />
