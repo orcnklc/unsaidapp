@@ -22,12 +22,13 @@ import { useSky } from '../sky/SkyContext';
 import { C } from '../theme';
 import { TOP, ZMAX, ZMIN, defaultCam, fitCam, galaxyScale, type Cam } from './camera';
 
-/** labels are laid out this many times larger, then scaled down: crisp text even at the closest zoom */
-const LABEL_K = 3;
 
 import { CAM as EASE, EASE as SOFT, SPRING } from '../motion';
 import { useFX } from '../fx';
 import { feel } from '../feel';
+
+/** labels are laid out this many times larger, then scaled down: crisp text even at the closest zoom */
+const LABEL_K = 3;
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 /** the constellation draws itself once per app run */
 let constelDone = false;

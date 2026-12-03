@@ -111,7 +111,7 @@ export default function Compose() {
   /* ---------- the three tools ---------- */
   const photo = async () => {
     Keyboard.dismiss();
-    try { const b = await pickPhoto(); if (b) add(b); } catch { toast('Bu fotoğraf açılamadı. Başka bir tane dene.'); }
+    try { const b = await pickPhoto(); if (b) add(b); } catch (e) { toast(e instanceof Error && e.message === 'camera-denied' ? 'Kamera izni yok. Ayarlar’dan Unsaid’e kamera izni verebilirsin.' : 'Bu fotoğraf açılamadı. Başka bir tane dene.'); }
   };
   const micHold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const micHeld = useRef(false);

@@ -119,7 +119,7 @@ export default function Write() {
     if (reduce || !editor.current) { go(); return; }
     editor.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
   };
-  const photo = async () => { Keyboard.dismiss(); try { const b = await pickPhoto(); if (b) add(b); } catch { toast('Bu fotoğraf açılamadı. Başka bir tane dene.'); } };
+  const photo = async () => { Keyboard.dismiss(); try { const b = await pickPhoto(); if (b) add(b); } catch (e) { toast(e instanceof Error && e.message === 'camera-denied' ? 'Kamera izni yok. Ayarlar’dan Unsaid’e kamera izni verebilirsin.' : 'Bu fotoğraf açılamadı. Başka bir tane dene.'); } };
 
   return (
     <Animated.View style={[{ flex: 1, paddingTop: insets.top }, st]}>

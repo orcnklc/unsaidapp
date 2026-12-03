@@ -2,7 +2,7 @@
   "expo": {
     "name": "Unsaid",
     "slug": "unsaidapp",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -42,7 +42,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Bir Unsaid'e fotoğraf eklemek için galerine erişir. Fotoğraflar yalnızca telefonunda kalır.",
-          "cameraPermission": false,
+          "cameraPermission": "Bir Unsaid'e o an fotoğraf çekip eklemek için kamerayı kullanır. Fotoğraflar yalnızca telefonunda kalır.",
           "microphonePermission": false
         }
       ],
