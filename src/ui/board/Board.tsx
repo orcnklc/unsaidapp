@@ -22,6 +22,9 @@ import { useSky } from '../sky/SkyContext';
 import { C } from '../theme';
 import { TOP, ZMAX, ZMIN, defaultCam, fitCam, galaxyScale, type Cam } from './camera';
 
+/** labels are laid out this many times larger, then scaled down: crisp text even at the closest zoom */
+const LABEL_K = 3;
+
 import { CAM as EASE, EASE as SOFT, SPRING } from '../motion';
 import { useFX } from '../fx';
 import { feel } from '../feel';
@@ -271,7 +274,8 @@ function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid
   const float = useAnimatedStyle(() => ({ opacity: Math.min(1, land.get() * 3), transform: [{ translateY: -3 + bob.get() * 6 }, { scale: (1 + lifted.get() * 0.18) * Math.max(0.02, land.get()) }] }));
   const label = useAnimatedStyle(() => {
     const zz = z.get(), show = zz > 1.35 || lifted.get() > 0;
-    return { opacity: withTiming(show ? 1 : 0, { duration: 400 }), transform: [{ scale: 1 / zz }] };
+    // drawn LABEL_K times larger and shrunk back, so it stays sharp at any zoom
+    return { opacity: withTiming(show ? 1 : 0, { duration: 400 }), transform: [{ scale: 1 / (zz * LABEL_K) }] };
   });
   const badges = useAnimatedStyle(() => ({ opacity: withTiming(z.get() < 0.5 ? 0 : 1, { duration: 300 }) }));
 
@@ -308,9 +312,9 @@ function Obj({ u, now, z, diving, settle, preview, onOpen, onMove }: { u: Unsaid
           </Animated.View>
         </Animated.View>
       </GestureDetector>
-      <Animated.View pointerEvents="none" style={[{ alignItems: 'center', transformOrigin: 'top', marginTop: 4 }, label]}>
-        <T numberOfLines={5} style={{ fontSize: 12, lineHeight: 15.6, color: C.ink2, textAlign: 'center', maxWidth: 118 }}>{title}</T>
-        {!!sub && <T numberOfLines={1} style={{ fontSize: 10, color: C.ink3, marginTop: 1 }}>{sub}</T>}
+      <Animated.View pointerEvents="none" style={[{ alignItems: 'center', transformOrigin: 'top', marginTop: 4, width: 118 * LABEL_K }, label]}>
+        <T numberOfLines={5} style={{ fontSize: 12 * LABEL_K, lineHeight: 15.6 * LABEL_K, color: C.ink2, textAlign: 'center', maxWidth: 118 * LABEL_K }}>{title}</T>
+        {!!sub && <T numberOfLines={1} style={{ fontSize: 10 * LABEL_K, color: C.ink3, marginTop: 1 * LABEL_K }}>{sub}</T>}
       </Animated.View>
     </Animated.View>
   );
