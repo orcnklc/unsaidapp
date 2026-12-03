@@ -116,18 +116,18 @@ export function fillSlots(H: HumanState, reading: string | null): { H: HumanStat
   for (const [th] of REGIONS) {
     const arr = (slots[th] || []).slice(0, SLOTS); while (arr.length < SLOTS) arr.push(null);
     const real = remoteList().filter(h => h.th === th && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-    const samples = POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
+    const samples = LIVE_MODE ? [] : POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
     const queue = [...real, ...samples];
     for (let i = 0; i < SLOTS; i++) {
       const cur = arr[i];
-      const bump = !!cur && cur !== reading && !!POOL_BY_ID[cur] && !!queue[0]?.remote;
+      const bump = !!cur && cur !== reading && !!POOL_BY_ID[cur] && (LIVE_MODE || !!queue[0]?.remote);
       if (!cur || gone(H, cur, reading) || bump) { const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { used.add(nx.id); if (cur) arrived.push(nx.id); } }
     }
     slots[th] = arr;
   }
   const nw = (slots.yeni || []).slice(0, SLOTS_NEW); while (nw.length < SLOTS_NEW) nw.push(null);
-  const nq = H.newIds.filter(id => !gone(H, id, reading) && !nw.includes(id));
-  for (let i = 0; i < SLOTS_NEW; i++) { if (!nw[i] || gone(H, nw[i]!, reading)) { const nx = nq.shift() || null; nw[i] = nx; if (nx) arrived.push(nx); } }
+  const nq = H.newIds.filter(id => !gone(H, id, reading) && !nw.includes(id) && (!LIVE_MODE || !POOL_BY_ID[id]));
+  for (let i = 0; i < SLOTS_NEW; i++) { if (!nw[i] || gone(H, nw[i]!, reading) || (LIVE_MODE && !!POOL_BY_ID[nw[i]!])) { const nx = nq.shift() || null; nw[i] = nx; if (nx) arrived.push(nx); } }
   slots.yeni = nw;
   return { H: { ...H, slots }, arrived };
 }

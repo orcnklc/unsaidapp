@@ -5,7 +5,6 @@ import Constants from 'expo-constants';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
-import { useSeed } from '../../state/useSeed';
 import { ui } from '../../state/ui';
 import type { Settings } from '../../domain/types.ts';
 import { DAY } from '../../domain/rules.ts';
@@ -33,7 +32,6 @@ export default function Sen() {
   useNoGalaxy();
   const { items, app, setApp, clearAll, now, update } = useStore();
   const { hud, toast } = useFeedback();
-  const seed = useSeed();
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<null | 'how' | 'plus' | 'export' | 'wipe' | 'account' | 'delacct'>(null);
   const { kick } = useSync();
@@ -121,7 +119,6 @@ export default function Sen() {
         <Card pad={4}>
           {!LIVE && <Row icon="spark" title="Unsaid+" onPress={() => setSheet('plus')} right={app.plus ? <Chip label="Aktif" /> : undefined} />}
           <Row icon="export" title="Verilerini dışa aktar" onPress={() => setSheet('export')} />
-          {!LIVE && <Row icon="layers" title="Örnek Unsaid’leri ekle" onPress={() => void seed()} />}
           <Row icon="refresh" title="Tanıtımı yeniden göster" onPress={() => router.push('/onboarding')} />
           {!LIVE && <Row icon="globe" title="Gökyüzünü sıfırla" onPress={() => { setApp(a => ({ ...a, human: { ...a.human, seen: [], slots: {}, newIds: [], lastVisit: 0, cam: null } })); toast('Gökyüzü sıfırlandı.'); }} />}
           <Row icon="trash" title="Tüm verileri sil" danger onPress={() => setSheet('wipe')} last />

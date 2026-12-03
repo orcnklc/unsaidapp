@@ -5,7 +5,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState as RNAppState } from 'react-native';
 import { LIVE } from '../config';
 import { guessTheme, isRemoteId, setLiveMode, setRemote, type Thought } from '../domain/human.ts';
-import { defaultApp } from '../domain/rules.ts';
 import type { PublicState, SkyOp, Unsaid } from '../domain/types.ts';
 import { repo } from '../data/repo';
 import { ensureSession, supabase } from '../net/supabase';
@@ -32,7 +31,7 @@ const Ctx = createContext<Sync>({ skyVersion: 0, online: false, refreshSky: asyn
 export const useSync = () => useContext(Ctx);
 
 export function SyncProvider({ children }: { children: ReactNode }) {
-  const { ready, items, app, setApp, updateMany, now } = useStore();
+  const { ready, items, app, setApp, updateMany, now, clearAll } = useStore();
   const [skyVersion, setSkyVersion] = useState(0);
   const [online, setOnline] = useState(false);
   const itemsRef = useRef(items);
@@ -46,14 +45,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     void repo.getKV('sky').then(v => { if (Array.isArray(v)) { setRemote(v as Thought[]); setSkyVersion(x => x + 1); } });
   }, []);
 
-  /* once: the samples-era sky goes away (fake lights, sample "published" ones) */
+  /* once: a clean start for the real test. Everything on the phone before it was samples and tries. */
+  const wiping = useRef(false);
   useEffect(() => {
-    if (!LIVE || !ready || app.liveSince) return;
-    const d = defaultApp().human;
-    const fixed = itemsRef.current.filter(u => u.public && !u.public.sid).map(u => ({ ...u, public: null }));
-    if (fixed.length) updateMany(fixed);
-    setApp(a => ({ ...a, liveSince: now(), clockOffset: 0, hiddenNotes: [], outbox: [], human: { ...d, introSeen: a.human.introSeen } }));
-  }, [ready, app.liveSince, setApp, updateMany, now]);
+    if (!LIVE || !ready || app.fresh || wiping.current) return;
+    wiping.current = true;
+    void clearAll().then(() => setApp(a => ({ ...a, fresh: 1, liveSince: now() }))).finally(() => { wiping.current = false; });
+  }, [ready, app.fresh, clearAll, setApp, now]);
 
   const refreshSky = useCallback(async () => {
     if (!LIVE) return;

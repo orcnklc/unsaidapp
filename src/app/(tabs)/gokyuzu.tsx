@@ -176,7 +176,7 @@ export default function Gokyuzu() {
   };
   const random = () => {
     const pool2 = placed.filter(p => !p.h.mine && !(past ? pastRead.has(p.h.id) : app.human.seen.includes(p.h.id)));
-    if (!pool2.length) { toast('Okunmamış Unsaid kalmadı.'); return; }
+    if (!pool2.length) { toast(LIVE && !placed.some(p => !p.h.mine) ? 'Henüz kimse bir şey bırakmadı. İlk sen bırakabilirsin.' : 'Okunmamış Unsaid kalmadı.'); return; }
     const p = pool2[Math.floor(Math.random() * pool2.length)];
     map.current?.focus(p.x, p.y); tick();
     setTimeout(() => openThought(p), reduce ? 0 : 520);
@@ -236,6 +236,11 @@ export default function Gokyuzu() {
         ))}
       </View>
 
+      {LIVE && !past && !reader && !placed.some(p => !p.h.mine) && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 32, right: 32, bottom: 160 + Math.max(0, insets.bottom - 14), alignItems: 'center', zIndex: 5 }}>
+          <T style={{ fontSize: 14, lineHeight: 20, color: C.ink2, textAlign: 'center' }}>Gökyüzü daha yeni. Biri bir şey bıraktığında burada bir yıldız yanar.</T>
+        </View>
+      )}
       <View pointerEvents={reader ? 'none' : 'box-none'} style={{ opacity: reader ? 0 : 1, position: 'absolute', left: 16, right: 16, bottom: 90 + Math.max(0, insets.bottom - 14), flexDirection: 'row', gap: 10, zIndex: 6 }}>
         <Btn title="Rastgele aç" icon="echo" onPress={random} style={{ flex: 1, paddingHorizontal: 12 }} />
         {past
@@ -266,7 +271,7 @@ export default function Gokyuzu() {
                 <Feat icon="user" title="Profil yok" sub="Kimin yazdığını kimse görmez, biz de göstermeyiz." />
                 <Feat icon="sun" title="Sayı yok" sub="Işıklar saat başı toplu gelir, kaç kişi olduğu yazmaz." />
                 <Feat icon="flag" title="Güvenlik" sub="Kişisel bilgiler gizlenir, bildirilen yazılar kalkar." />
-                <Feat icon="info" title="Yeni bir gökyüzü" sub="Az kişi varken boşluklarda örnekler görünür, ÖRNEK diye yazar." />
+                <Feat icon="info" title="Yeni bir gökyüzü" sub="Burada sadece gerçek insanların bıraktıkları var. İlk yıldızlardan biri sen olabilirsin." />
               </>
             ) : <><Feat icon="user" title="Profil yok" /><Feat icon="sun" title="Sayı yok" /><Feat icon="flag" title="Güvenlik" /><Feat icon="info" title="Demo" /></>}
           </View>

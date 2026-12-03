@@ -156,6 +156,8 @@ export interface AppState {
   hiddenNotes: string[];
   /** when this phone moved from sample data to the real sky (the one-time clean-up ran) */
   liveSince?: number;
+  /** set once the phone was wiped clean for the real test (everything before it was samples and tries) */
+  fresh?: number;
   /** sky actions waiting for a connection: lights, reports, hides */
   outbox?: SkyOp[];
 }

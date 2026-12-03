@@ -7,7 +7,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { dayKey, todayPrompt } from '../../domain/rules.ts';
-import { useSeed } from '../../state/useSeed';
 import { Board } from '../../ui/board/Board';
 import { EntryList } from '../../ui/EntryList';
 import { Icon } from '../../ui/Icon';
@@ -30,7 +29,6 @@ export default function Evren() {
   useEffect(() => { if (view === 'list' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
   const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now) && quietUntil <= now;
   const open = (id: string) => router.push(`/unsaid/${id}`);
-  const seed = useSeed();
 
   const chrome = (
     <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
@@ -51,9 +49,6 @@ export default function Evren() {
         <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 28, paddingBottom: 40 }}>
           <Void onPress={() => router.push('/compose')} />
           <T style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.6, textAlign: 'center' }}>Söylenemeyen ne var?</T>
-          <Pressable accessibilityRole="button" onPress={() => { tick(); void seed(); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <T style={{ color: C.ink2, fontSize: 15, textDecorationLine: 'underline' }}>Örnek Unsaid’lerle dene</T>
-          </Pressable>
         </View>
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{chrome}</View>
       </View>
