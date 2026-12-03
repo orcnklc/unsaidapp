@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LIVE } from '../../config';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -103,7 +104,7 @@ export default function Zaman() {
           </Sect>
         </Group>
 
-        <Group title="Başkalarına gidecekler" sub="Yoldakiler ve açılmayı bekleyenler · demo">
+        <Group title="Başkalarına gidecekler" sub={LIVE ? 'Yoldakiler ve açılmayı bekleyenler' : 'Yoldakiler ve açılmayı bekleyenler · demo'}>
           {grants.length ? (
             <Sect>
               {grants.map(({ u, g, q, at }) => (

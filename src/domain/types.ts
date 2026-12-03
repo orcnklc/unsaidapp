@@ -67,6 +67,9 @@ export interface Grant {
   revokedAt?: number;
   createdAt: number;
   code: string;
+  /** a real sending: the server's id and the link (its key lives only in the part after #) */
+  sid?: string;
+  url?: string;
 }
 
 /** "Bende de": the short text that also goes to the person you echoed. */

@@ -270,7 +270,7 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
     </View></Card>);
   if (u.shares.length) out.push(
     <Card key="s">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><H3 icon="send">Gönderilenler</H3><Chip tone="sand" label="DEMO" /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><H3 icon="send">Gönderilenler</H3>{!LIVE && <Chip tone="sand" label="DEMO" />}</View>
       {u.shares.map((g, i) => { const st = grantState(g, now); return (
         <Pressable key={g.id} accessibilityRole="button" onPress={() => { tick(); router.push({ pathname: '/grant/[id]', params: { id: u.id, g: g.id } }); }}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.7 : 1 })}>
