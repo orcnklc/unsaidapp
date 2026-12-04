@@ -17,10 +17,18 @@ if (Platform.OS !== 'web') {
  * Everyone gets a quiet, nameless identity the first time they are online: enough for the server to know
  * "the same phone" (your own lights, reports, what you left) without any name, e-mail or profile.
  */
-export async function ensureSession(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  if (data.session) return data.session.user.id;
-  const r = await supabase.auth.signInAnonymously();
-  if (r.error) throw r.error;
-  return r.data.user?.id ?? null;
+// on the first open several things ask at once (sky, outbox, usage): they share one sign-in,
+// or each would make its own anonymous account
+let pending: Promise<string | null> | null = null;
+export function ensureSession(): Promise<string | null> {
+  if (!pending) {
+    pending = (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) return data.session.user.id;
+      const r = await supabase.auth.signInAnonymously();
+      if (r.error) throw r.error;
+      return r.data.user?.id ?? null;
+    })().finally(() => { pending = null; });
+  }
+  return pending;
 }
