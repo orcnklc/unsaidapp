@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  MINE, NEAR, REGIONS, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  MINE, NEAR, REGIONS, REGION_NAME, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   thoughtById,
 } from '../../domain/human.ts';
 import { LIVE } from '../../config';
@@ -264,7 +264,12 @@ export default function Gokyuzu() {
               <T style={{ fontSize: 11.5, letterSpacing: 2.5, color: C.ink3, fontWeight: '600' }}>ZAMAN YOLCULUĞU</T>
               <T style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>{past.label}</T>
             </View>
-          ) : <T accessibilityRole="header" style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>Gökyüzü</T>}
+          ) : (
+            // the title says where you are: a region when you are in one, the whole sky when you pull back
+            <Animated.View key={region ?? 'sky'} entering={FadeIn.duration(250)} style={{ flexShrink: 1 }}>
+              <T accessibilityRole="header" numberOfLines={1} style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>{(region && REGION_NAME[region]) || 'Gökyüzü'}</T>
+            </Animated.View>
+          )}
           {past ? (
             <Pressable accessibilityRole="button" onPress={() => { feel('whoosh'); ui.set({ past: null }); }} style={{ minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="arrow" size={16} /><T style={{ fontSize: 15, fontWeight: '600' }}>Şimdi</T>

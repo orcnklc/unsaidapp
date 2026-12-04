@@ -36,11 +36,11 @@ export default function Evren() {
     <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View>
-          <T style={{ fontSize: 22, fontWeight: '300', letterSpacing: 3.5 }}>unsaid.</T>
+          <T accessibilityRole="header" style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>Senin evrenin</T>
           {/* this is a corner of the same sky, but nobody else can ever see it */}
-          <View accessible accessibilityLabel="Senin evrenin. Yalnızca sen görürsün." style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>
+          <View accessible accessibilityLabel="Yalnızca sen görürsün." style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>
             <Icon name="lock" size={11} color={C.ink3} />
-            <T style={{ fontSize: 12, color: C.ink3 }}>Senin evrenin · yalnızca sen görürsün</T>
+            <T style={{ fontSize: 12, color: C.ink3 }}>Yalnızca sen görürsün</T>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
