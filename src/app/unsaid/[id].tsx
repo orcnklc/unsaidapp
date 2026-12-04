@@ -286,6 +286,7 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
           <H3 icon="globe">Gökyüzünde</H3>
           <Chip tone={p.state === 'published' ? 'sage' : p.state === 'pending' ? 'sand' : 'default'} label={PUB_LABEL[p.state]} />
         </View>
+        {p.state === 'pending' && p.held === 'limit' && <T style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>Bugün gökyüzüne bırakabileceğin kadarını bıraktın. Bu, yer açılınca kendiliğinden çıkacak.</T>}
         {/* the sky keeps the words as they were when you let them go; later edits stay with you */}
         {['pending', 'published'].includes(p.state) && p.versionSeq !== curVersion(u).seq && <T style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{`Gökyüzündeki ${p.versionSeq === 1 ? 'orijinal' : 'sürüm ' + p.versionSeq}. Sonraki düzenlemeler yalnızca sende.`}</T>}
         {lights.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>}

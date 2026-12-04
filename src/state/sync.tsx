@@ -102,9 +102,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           try {
             const theme = p.theme ?? guessTheme(p.text);
             const sid = await publishPost(u.id, p.text, theme, a.settings.near ? a.settings.cell ?? null : null);
-            put({ ...u, public: { ...p, theme, sid, synced: 'pending' } });
+            put({ ...u, public: { ...p, theme, sid, synced: 'pending', held: undefined } });
           } catch (e) {
             if (e instanceof SkyRefused && e.message === 'personal') put({ ...u, public: { ...p, state: 'rejected', synced: 'rejected' } });
+            else if (e instanceof SkyRefused && e.message === 'limit' && !p.held) put({ ...u, public: { ...p, held: 'limit' } });
           }
         } else if (p.state === 'withdrawn' && p.sid && p.synced !== 'withdrawn') {
           try { await withdrawPost(p.sid); put({ ...u, public: { ...p, synced: 'withdrawn' } }); } catch {}

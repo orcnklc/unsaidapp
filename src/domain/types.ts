@@ -50,6 +50,8 @@ export interface Public {
   synced?: PublicState;
   /** what has reached it so far, from the server: lights by kind (never who), "Bende de" words */
   recv?: { lights: Record<string, number>; echoes: { text: string; at: number }[] };
+  /** waiting because today's limit is full: it goes up by itself later */
+  held?: 'limit';
 }
 
 /** "Birine gönder" */

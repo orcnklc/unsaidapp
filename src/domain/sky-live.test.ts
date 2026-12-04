@@ -24,3 +24,16 @@ test('live: read ones stay until unread ones need the place', () => {
   assert.equal(r.H.slots.aile.filter(Boolean).length, SLOTS);
   setLiveMode(false);
 });
+
+test('live: a near one shows in its own region and in Yakınımdakiler', () => {
+  setLiveMode(true);
+  const nid = '00000000-0000-4000-9000-000000000001';
+  setRemote([{ id: nid, th: 'degisim', t: 'yakın', remote: true, at: 1, near: true }]);
+  let H = { ...defaultApp().human };
+  H = fillSlots(H, null).H;
+  assert.ok(H.slots.degisim.includes(nid));
+  assert.ok(H.slots.yakin.includes(nid));
+  // and again on the next fill, nothing moves
+  H = fillSlots(H, null).H;
+  assert.ok(H.slots.degisim.includes(nid) && H.slots.yakin.includes(nid));
+});

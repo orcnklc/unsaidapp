@@ -15,10 +15,11 @@ async function feed(theme: string, cell: string | null, exclude: string[]): Prom
   const rows = (data ?? []) as FeedRow[];
   const lit: Record<string, string> = {};
   rows.forEach(r => { if (r.mine_light) lit[r.id] = r.mine_light; });
-  return { list: rows.map(r => r.theme === theme || theme === 'yeni' ? toThought(r) : { ...toThought(r), th: theme }), lit };
+  // near ones keep their own region too; they are only marked as near
+  return { list: rows.map(r => theme === 'yakin' ? { ...toThought(r), near: true } : toThought(r)), lit };
 }
 
-/** the whole sky: every region, the newest, and Yakınımdakiler when it is on. Near ones are placed in their own corner. */
+/** the whole sky: every region, the newest, and Yakınımdakiler when it is on. Near ones show in their region and in Yakınımdakiler. */
 export async function fetchSky(cell: string | null, seen: string[]): Promise<{ list: Thought[]; lit: Record<string, string> }> {
   const ex = seen.slice(-300);
   const parts = await Promise.all([
@@ -28,7 +29,7 @@ export async function fetchSky(cell: string | null, seen: string[]): Promise<{ l
   ]);
   const byId: Record<string, Thought> = {};
   const lit: Record<string, string> = {};
-  for (const p of parts) { for (const t of p.list) if (!byId[t.id] || t.th === 'yakin') byId[t.id] = t; Object.assign(lit, p.lit); }
+  for (const p of parts) { for (const t of p.list) byId[t.id] = { ...byId[t.id], ...t, near: !!(byId[t.id]?.near || t.near) }; Object.assign(lit, p.lit); }
   return { list: Object.values(byId), lit };
 }
 

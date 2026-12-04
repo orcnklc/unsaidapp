@@ -11,6 +11,8 @@ export type Thought = {
   glow?: number;
   /** when it went up (server time) */
   at?: number;
+  /** left by someone around you: also shown in Yakınımdakiler */
+  near?: boolean;
 };
 
 export const HUMAN: Thought[] = [
@@ -70,7 +72,12 @@ let REMOTE: Record<string, Thought> = {};
 export function setLiveMode(on: boolean) { LIVE_MODE = on; }
 export const isLive = () => LIVE_MODE;
 /** keeps what the server sent (and what we had), newest words first */
-export function setRemote(list: Thought[]) { const next: Record<string, Thought> = { ...REMOTE }; for (const t of list) next[t.id] = { ...t, remote: true }; REMOTE = next; }
+export function setRemote(list: Thought[]) {
+  const next: Record<string, Thought> = { ...REMOTE };
+  // an older cache kept near ones as "yakin" only; they get their region back from the server's next answer
+  for (const t of list) next[t.id] = t.th === NEAR ? { ...t, near: true, remote: true } : { ...t, remote: true };
+  REMOTE = next;
+}
 export const remoteList = () => Object.values(REMOTE);
 export const isRemoteId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id);
 /** any star by id: a real one, or a sample */
@@ -98,7 +105,7 @@ export const thoughtHue = (id: string) => [3, 2, 0, 4, 5, 1][hash(id) % 6];
 export const oneLine = (t: string) => t.replace(/\s*\n+\s*/g, ' ').trim();
 
 export function humanPool(app: AppState, list: Unsaid[]): Thought[] {
-  const mine = list.filter(e => e.public && e.public.state === 'published').map(e => ({ id: 'me_' + e.id, t: oneLine(e.public!.text), th: e.public!.theme ?? null, mine: true, eid: e.id }));
+  const mine = list.filter(e => e.public && ['pending', 'published'].includes(e.public.state)).map(e => ({ id: 'me_' + e.id, t: oneLine(e.public!.text), th: e.public!.theme ?? null, mine: true, eid: e.id }));
   return [...(LIVE_MODE ? [] : HUMAN.filter(h => !app.human.hidden.includes(h.id))), ...mine];
 }
 export function findThought(id: string, app: AppState, list: Unsaid[]): Thought | undefined {
@@ -122,19 +129,22 @@ function makeRoom(arr: (string | null)[], queue: string[], H: HumanState, readin
  */
 export function fillSlots(H: HumanState, reading: string | null): { H: HumanState; arrived: string[] } {
   const slots: Record<string, (string | null)[]> = { ...H.slots }; const arrived: string[] = [];
-  const used = new Set(Object.values(slots).flat().filter(Boolean) as string[]);
+  const used = new Set(Object.entries(slots).filter(([k]) => k !== NEAR).flatMap(([, v]) => v).filter(Boolean) as string[]);
   for (const [th] of REGIONS) {
     const arr = (slots[th] || []).slice(0, SLOTS); while (arr.length < SLOTS) arr.push(null);
-    const real = remoteList().filter(h => h.th === th && !gone(H, h.id, reading) && !used.has(h.id))
+    // Yakınımdakiler shows near ones a second time, so it keeps its own list of what is placed
+    const near = th === NEAR;
+    const taken = near ? new Set(arr.filter(Boolean) as string[]) : used;
+    const real = remoteList().filter(h => (near ? !!h.near : h.th === th) && !gone(H, h.id, reading) && !taken.has(h.id))
       .sort((a, b) => Number(unread(H, b.id)) - Number(unread(H, a.id)) || (b.at ?? 0) - (a.at ?? 0));
     const samples = LIVE_MODE ? [] : POOL.filter(h => h.th === th && !h.reserve && !gone(H, h.id, reading) && !used.has(h.id)).sort((a, b) => hash(a.id + 'o') - hash(b.id + 'o'));
     const queue = [...real, ...samples];
     for (let i = 0; i < SLOTS; i++) {
       const cur = arr[i];
       const bump = !!cur && cur !== reading && !!POOL_BY_ID[cur] && (LIVE_MODE || !!queue[0]?.remote);
-      if (!cur || gone(H, cur, reading) || bump) { const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { used.add(nx.id); if (cur) arrived.push(nx.id); } }
+      if (!cur || gone(H, cur, reading) || bump) { const nx = queue.shift(); arr[i] = nx ? nx.id : null; if (nx) { taken.add(nx.id); if (cur) arrived.push(nx.id); } }
     }
-    makeRoom(arr, queue.filter(h => unread(H, h.id)).map(h => h.id), H, reading, arrived, used);
+    makeRoom(arr, queue.filter(h => unread(H, h.id)).map(h => h.id), H, reading, arrived, taken);
     slots[th] = arr;
   }
   const nw = (slots.yeni || []).slice(0, SLOTS_NEW); while (nw.length < SLOTS_NEW) nw.push(null);
