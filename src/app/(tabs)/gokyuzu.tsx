@@ -14,7 +14,7 @@ import { LIVE } from '../../config';
 import { track } from '../../net/usage';
 import { useSync } from '../../state/sync';
 import { findCell } from '../../net/near';
-import { entryLabel, isSealed, setPublicState, textOf } from '../../domain/rules.ts';
+import { entryLabel, isSealed, sealReady, setPublicState, textOf } from '../../domain/rules.ts';
 import { fmtD } from '../../domain/format.ts';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
@@ -89,11 +89,12 @@ export default function Gokyuzu() {
     return () => { clearTimeout(t); if (h) clearTimeout(h); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [past]));
+  const sealsReady = items.some(u => sealReady(u, now()));
   const mineDots: MineDot[] = useMemo(() => [...items].sort((a, b) => b.createdAt - a.createdAt).map(u => ({ id: u.id, hue: u.hue, sealed: isSealed(u), draft: u.state === 'draft' })), [items]);
   const diving = useRef(false);
   const toMine = useCallback(() => {
     if (diving.current) return;
-    diving.current = true; feel('whoosh'); setReading(null);
+    diving.current = true; feel('whoosh'); setReading(null); ui.set({ intoMine: true });
     map.current?.dive();
     setTimeout(() => { diving.current = false; router.navigate('/'); }, reduce ? 0 : 420);
   }, [reduce]);
@@ -282,7 +283,7 @@ export default function Gokyuzu() {
             </View>
           )}
         </View>
-        {!past && <Themes current={region} nearOn={nearOn} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else if (k === MINE && region === MINE) toMine(); else map.current?.fly(k); }} />}
+        {!past && <Themes current={region} nearOn={nearOn} mineDot={sealsReady} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else if (k === MINE && region === MINE) toMine(); else map.current?.fly(k); }} />}
       </View>
 
       {pill && !past && (
@@ -417,7 +418,7 @@ function Feat({ icon, title, sub }: { icon: IconName; title: string; sub?: strin
 }
 
 /** Yeni + the six regions; the one you are in is lit */
-function Themes({ current, nearOn, onPick }: { current: string | null; nearOn: boolean; onPick(k: string): void }) {
+function Themes({ current, nearOn, mineDot, onPick }: { current: string | null; nearOn: boolean; mineDot: boolean; onPick(k: string): void }) {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const xs = useRef<Record<string, number>>({});
   useEffect(() => { if (current && xs.current[current] !== undefined) ref.current?.scrollTo({ x: Math.max(0, xs.current[current] - 120), animated: true }); }, [current]);
@@ -431,6 +432,8 @@ function Themes({ current, nearOn, onPick }: { current: string | null; nearOn: b
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               {k === NEAR && <Icon name={nearOn ? 'pin' : 'lock'} size={12} color={on ? '#fff' : C.ink2} />}
               {k === MINE && <Icon name="lock" size={12} color={on ? '#fff' : C.ink2} />}
+              {/* a seal is ready to open: the dot sits on your own cluster, not on the whole sky */}
+              {k === MINE && mineDot && <View accessibilityLabel="Açılmaya hazır mühür var" style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.accent, marginLeft: 1 }} />}
               <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{l}</T>
             </View>
           </Pressable>

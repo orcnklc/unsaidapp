@@ -49,7 +49,7 @@ export default function Evren() {
         </View>
       </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }, { k: 'zaman', label: 'Zaman', icon: 'clock' }]} />
+        <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Harita', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }, { k: 'zaman', label: 'Zaman', icon: 'clock' }]} />
         <Count n={items.length} />
       </View>
     </View>

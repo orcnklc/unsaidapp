@@ -17,8 +17,10 @@ export type UIState = {
   skyTo: string | null;
   /** you just stepped out of your own universe: the sky opens close on its cluster and pulls back */
   fromMine: boolean;
+  /** you just dove into your cluster from the sky: your galaxy opens far and comes close */
+  intoMine: boolean;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false, intoMine: false };
 const subs = new Set<() => void>();
 
 export const ui = {

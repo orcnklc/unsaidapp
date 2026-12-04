@@ -80,8 +80,16 @@ export function Board({ list, now, camera, hintSeen, onOpen, onMove, onCam, onHi
       const t = { duration: reduce ? 0 : 450, easing: EASE };
       x.set(withTiming(back.x, t)); y.set(withTiming(back.y, t)); z.set(withTiming(back.z, t));
       diving.set(null);
-    }
-  }, [reduce, x, y, z, diving, sky, gs]));
+    } else if (ui.get().intoMine && !reduce) {
+      // arriving from the sky: the same zoom keeps going, from far away into your galaxy
+      ui.set({ intoMine: false });
+      const cz = z.get(), cx = x.get(), cy = y.get(), z0 = cz * 0.3;
+      const wx = (W / 2 - cx) / cz, wy = (H / 2 - cy) / cz;
+      x.set(W / 2 - wx * z0); y.set(H / 2 - wy * z0); z.set(z0);
+      const t = { duration: 750, easing: EASE };
+      x.set(withTiming(cx, t)); y.set(withTiming(cy, t)); z.set(withTiming(cz, t));
+    } else ui.set({ intoMine: false });
+  }, [reduce, x, y, z, diving, sky, gs, W, H]));
   // a decision moved the camera (back home, centred on the new star): jump there
   useEffect(() => {
     if (!camera) return;
