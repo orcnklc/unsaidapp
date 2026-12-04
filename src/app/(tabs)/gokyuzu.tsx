@@ -159,6 +159,13 @@ export default function Gokyuzu() {
       if (id === reading || p.h.mine || (past ? pastRead.has(id) : app.human.seen.includes(id))) continue;
       const d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = p; }
     }
+    // live: when everything here is read, keep going through the read ones (the least recently read first)
+    if (!best && LIVE && !past) {
+      const order = app.human.seen;
+      const rest = placed.filter(p => !p.h.mine && p.h.id !== reading);
+      best = rest.sort((a, b) => order.indexOf(a.h.id) - order.indexOf(b.h.id))[0] ?? null;
+      if (best) toast('Hepsini okudun. Baştan geziyorsun.');
+    }
     if (!best) { close(); toast('Hepsini okudun'); return; }
     leaveFrom(reading); feel('whoosh');
     map.current?.focus(best.x, best.y);
@@ -280,7 +287,7 @@ export default function Gokyuzu() {
             {LIVE ? (
               <>
                 <Feat icon="user" title="Profil yok" sub="Kimin yazdığını kimse görmez, biz de göstermeyiz." />
-                <Feat icon="sun" title="Sayı yok" sub="Işıklar saat başı toplu gelir, kaç kişi olduğu yazmaz." />
+                <Feat icon="sun" title="Sayı yok" sub="Işığın hemen gider. Kaç kişi olduğu yazmaz, kim olduğu da." />
                 <Feat icon="flag" title="Güvenlik" sub="Kişisel bilgiler gizlenir, bildirilen yazılar kalkar." />
                 <Feat icon="info" title="Yeni bir gökyüzü" sub="Burada sadece gerçek insanların bıraktıkları var. İlk yıldızlardan biri sen olabilirsin." />
               </>

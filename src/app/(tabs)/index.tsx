@@ -49,6 +49,18 @@ export default function Evren() {
         <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 28, paddingBottom: 40 }}>
           <Void onPress={() => router.push('/compose')} />
           <T style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.6, textAlign: 'center' }}>Söylenemeyen ne var?</T>
+          {/* a place that already looks like writing: one tap and the keyboard is up */}
+          <Pressable accessibilityRole="button" accessibilityLabel={`İlk Unsaid’ini yaz. ${todayPrompt(now)}`}
+            onPress={() => { tick(); router.push({ pathname: '/compose', params: { prompt: todayPrompt(now) } }); }}
+            style={({ pressed }) => ({ alignSelf: 'stretch', marginTop: 6, minHeight: 64, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 12,
+              backgroundColor: pressed ? C.fill2 : C.fill1, borderWidth: 1, borderColor: C.hair, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <Icon name="pen" size={18} color={C.ink2} />
+            <T numberOfLines={2} style={{ flex: 1, fontSize: 16, lineHeight: 21, color: C.ink2 }}>{todayPrompt(now)}</T>
+          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="lock" size={12} color={C.ink3} />
+            <T style={{ fontSize: 13, color: C.ink3 }}>Yalnızca sen görürsün. Sonra ne olacağına sen karar verirsin.</T>
+          </View>
         </View>
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{chrome}</View>
       </View>

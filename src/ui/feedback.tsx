@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SPRING } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,8 @@ import { T } from './kit';
 import { C } from './theme';
 
 /** v3's two kinds of answer: a HUD in the middle for a done thing, a toast at the bottom for a note. */
-type Feedback = { hud(icon: IconName, text: string): void; toast(msg: string): void };
+type ToastAction = { label: string; onPress(): void };
+type Feedback = { hud(icon: IconName, text: string): void; toast(msg: string, action?: ToastAction): void };
 const Ctx = createContext<Feedback>({ hud: () => {}, toast: () => {} });
 export const useFeedback = () => useContext(Ctx);
 
@@ -17,22 +18,23 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [h, setH] = useState<{ k: number; icon: IconName; text: string } | null>(null);
-  const [t, setT] = useState<{ k: number; msg: string } | null>(null);
+  const [t, setT] = useState<{ k: number; msg: string; action?: ToastAction } | null>(null);
   const ht = useRef<ReturnType<typeof setTimeout> | null>(null), tt = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hud = useCallback((icon: IconName, text: string) => {
     if (ht.current) clearTimeout(ht.current);
     setH({ k: Date.now(), icon, text }); ht.current = setTimeout(() => setH(null), 1650);
   }, []);
-  const toast = useCallback((msg: string) => {
+  const toast = useCallback((msg: string, action?: ToastAction) => {
     if (tt.current) clearTimeout(tt.current);
-    setT({ k: Date.now(), msg }); tt.current = setTimeout(() => setT(null), 3000);
+    // a toast you can act on ("Geri al") stays a little longer
+    setT({ k: Date.now(), msg, action }); tt.current = setTimeout(() => setT(null), action ? 6000 : 3000);
   }, []);
   const v = useMemo(() => ({ hud, toast }), [hud, toast]);
   return (
     <Ctx.Provider value={v}>
       {children}
       {h && <Hud key={h.k} icon={h.icon} text={h.text} />}
-      {t && <Toast key={t.k} msg={t.msg} />}
+      {t && <Toast key={t.k} msg={t.msg} action={t.action && { label: t.action.label, onPress: () => { if (tt.current) clearTimeout(tt.current); setT(null); t.action!.onPress(); } }} />}
     </Ctx.Provider>
   );
 }
@@ -67,13 +69,19 @@ function Hud({ icon, text }: { icon: IconName; text: string }) {
   );
 }
 
-function Toast({ msg }: { msg: string }) {
+function Toast({ msg, action }: { msg: string; action?: ToastAction }) {
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, bottom: 112 + insets.bottom, alignItems: 'center' }}>
-      <Animated.View accessibilityRole="alert" accessibilityLabel={msg} entering={FadeIn.duration(250)} exiting={FadeOut.duration(250)}
-        style={{ borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: 'rgba(24,24,34,0.92)', borderWidth: 1, borderColor: C.hair }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, bottom: 112 + insets.bottom, alignItems: 'center' }}>
+      <Animated.View accessibilityRole="alert" accessibilityLabel={msg} entering={FadeIn.duration(250)} exiting={FadeOut.duration(250)} pointerEvents={action ? 'auto' : 'none'}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingVertical: action ? 4 : 10, paddingLeft: 14, paddingRight: action ? 4 : 14, backgroundColor: 'rgba(24,24,34,0.92)', borderWidth: 1, borderColor: C.hair }}>
         <T style={{ fontSize: 13.5, fontWeight: '500', color: '#fff' }}>{msg}</T>
+        {action && (
+          <Pressable accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress} hitSlop={6}
+            style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 12, borderRadius: 9, justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)' })}>
+            <T style={{ fontSize: 13.5, fontWeight: '700', color: '#fff' }}>{action.label}</T>
+          </Pressable>
+        )}
       </Animated.View>
     </View>
   );

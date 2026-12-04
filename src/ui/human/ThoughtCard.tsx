@@ -139,8 +139,9 @@ export function ThoughtCard(p: Props) {
                   )}
                   {p.canNext && (
                     <Pressable accessibilityRole="button" accessibilityLabel="Sonraki" onPress={() => { out.set(withTiming(1, { duration: 220, easing: EASE })); leaveNext(); }}
-                      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
-                      <Icon name="arrow" size={20} color="#0b0b12" />
+                      style={({ pressed }) => ({ height: 48, paddingLeft: 16, paddingRight: 14, borderRadius: 24, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+                      <T style={{ fontSize: 15, fontWeight: '600', color: '#0b0b12' }}>Sonraki</T>
+                      <Icon name="arrow" size={18} color="#0b0b12" />
                     </Pressable>
                   )}
                 </View>

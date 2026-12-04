@@ -12,6 +12,7 @@ import {
   GRANT_LABEL, activeGrants, blocksEmpty, cancelReminder, crack, curVersion, duplicate, entryLabel, grantState, isSealed, keep, nonEmpty, removeReflection, sealReady, setPublicState,
 } from '../../domain/rules.ts';
 import { fmtD, fmtDT, fmtLong, fmtShort, up } from '../../domain/format.ts';
+import { track } from '../../net/usage';
 import { useFeedback } from '../../ui/feedback';
 import { useFX } from '../../ui/fx';
 import { Icon } from '../../ui/Icon';
@@ -38,7 +39,7 @@ type SheetName = null | 'menu' | 'seal' | 'remind' | 'del' | { reflDel: string }
 export default function Detail() {
   useNoGalaxy();
   const { id, via, seal: sealParam } = useLocalSearchParams<{ id: string; via?: string; seal?: '1d' | '7d' | '30d' }>();
-  const { get, update, updateMany, remove, app, setApp, items, now: clock } = useStore();
+  const { get, update, updateMany, remove, restore, app, setApp, items, now: clock } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
   const insets = useSafeAreaInsets();
@@ -209,7 +210,7 @@ export default function Detail() {
             setSheet(null); gone.current = true; feel('release');
             fx.burst('rise', W / 2, H * 0.4, { n: 110, w: W * 0.9, h: 360 });
             enter.set(withTiming(0, { duration: reduce ? 0 : 700 }));
-            setTimeout(() => { remove(u.id); router.back(); toast('Unutuldu'); }, reduce ? 0 : 700);
+            setTimeout(() => { remove(u.id); router.back(); toast('Unutuldu.', { label: 'Geri al', onPress: () => { if (restore(u.id)) { track('delete_undone'); hud('check', 'Geri geldi'); } } }); }, reduce ? 0 : 700);
           }} />
         )}
         {sheet && typeof sheet === 'object' && (

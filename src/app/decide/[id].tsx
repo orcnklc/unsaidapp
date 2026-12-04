@@ -11,6 +11,7 @@ import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import type { Unsaid } from '../../domain/types.ts';
 import { blocksOf, keep, needsSupport, publish, textOf, textOfBlocks } from '../../domain/rules.ts';
+import { track } from '../../net/usage';
 import { useFeedback } from '../../ui/feedback';
 import { condenseTotal, useFX } from '../../ui/fx';
 import { Icon } from '../../ui/Icon';
@@ -41,7 +42,7 @@ const CORE = 124;
 /** After Bitti: your star in the middle, six choices around it. Tap one, or drag the star onto it. */
 export default function Decide() {
   const { id, born } = useLocalSearchParams<{ id: string; born?: string }>();
-  const { get, update, remove, setApp, now: clock } = useStore();
+  const { get, update, remove, restore, setApp, now: clock } = useStore();
   const { hud, toast } = useFeedback();
   const fx = useFX();
   const sky = useSky();
@@ -235,7 +236,7 @@ export default function Decide() {
             feel('release');
             coreRef.current?.measureInWindow((x, y, w, h) => fx.burst('rise', x + w / 2, y + h / 2, { n: 110, w: W * 0.8, h: 360 }));
             fade.set(withTiming(0, { duration: 700 }));
-            setTimeout(() => { remove(u.id); ui.set({ dec: null }); router.dismissTo('/'); toast('Unutuldu'); }, reduce ? 0 : 700);
+            setTimeout(() => { remove(u.id); ui.set({ dec: null }); router.dismissTo('/'); toast('Unutuldu.', { label: 'Geri al', onPress: () => { if (restore(u.id)) { track('delete_undone'); hud('check', 'Geri geldi'); } } }); }, reduce ? 0 : 700);
           }} />
       )}
     </Animated.View>

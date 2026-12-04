@@ -189,7 +189,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (s.shares > (b?.shares ?? 0)) track('send_created');
       if (s.notes > (b?.notes ?? 0)) track('note_added');
     }
-    for (const id of before.keys()) if (!next.has(id)) track('unsaid_deleted');
+    for (const [id, b] of before) if (!next.has(id)) track(b.kept ? 'unsaid_deleted' : 'draft_dropped');
   }, [items, ready]);
 
   const value = useMemo<Sync>(() => ({ skyVersion, online, refreshSky, kick: () => void catchUp(), queue }), [skyVersion, online, refreshSky, catchUp, queue]);

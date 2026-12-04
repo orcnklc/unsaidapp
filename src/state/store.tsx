@@ -17,6 +17,8 @@ interface Store {
   update(u: Unsaid): void;
   updateMany(list: Unsaid[]): void;
   remove(id: string): void;
+  /** brings back one removed in the last few seconds ("Geri al"); false when it is too late */
+  restore(id: string): boolean;
   setApp(fn: (a: AppState) => AppState): void;
   clearAll(): Promise<void>;
 }
@@ -59,13 +61,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     list.forEach(u => { if (ids.has(u.id)) void repo.put(u); });
   }, []);
   const update = useCallback((u: Unsaid) => updateMany([u]), [updateMany]);
+  // a removed one waits here a few seconds so "Geri al" can bring it back whole (photos, voice, its place in the sky)
+  const trash = useRef(new Map<string, { u: Unsaid; t: ReturnType<typeof setTimeout> }>());
+  const sweep = useCallback(() => removeUnused(rules.usedAssets([...itemsRef.current, ...[...trash.current.values()].map(x => x.u)])), []);
   const remove = useCallback((id: string) => {
-    // a deleted one that is up in the sky comes down with it
     const gone = itemsRef.current.find(x => x.id === id);
-    if (gone?.public?.sid && ['pending', 'published'].includes(gone.public.state)) setApp(a => ({ ...a, outbox: [...(a.outbox ?? []), { k: 'withdraw', sid: gone.public!.sid! }] }));
-    setItems(prev => { const next = prev.filter(x => x.id !== id); setTimeout(() => removeUnused(rules.usedAssets(next)), 0); return next; });
+    setItems(prev => prev.filter(x => x.id !== id));
     void repo.remove(id);
-  }, [setApp]);
+    if (!gone) return;
+    const finish = () => {
+      trash.current.delete(id);
+      // a deleted one that is up in the sky comes down with it
+      if (gone.public?.sid && ['pending', 'published'].includes(gone.public.state)) setApp(a => ({ ...a, outbox: [...(a.outbox ?? []), { k: 'withdraw', sid: gone.public!.sid! }] }));
+      sweep();
+    };
+    trash.current.set(id, { u: gone, t: setTimeout(finish, 8000) });
+  }, [setApp, sweep]);
+  const restore = useCallback((id: string) => {
+    const x = trash.current.get(id); if (!x) return false;
+    clearTimeout(x.t); trash.current.delete(id); update(x.u);
+    return true;
+  }, [update]);
   const createDraft = useCallback((blocks: Block[], o: Partial<Unsaid> = {}) => {
     const t = now();
     const { u, app: a } = rules.newUnsaid(appRef.current, t, o);
@@ -74,12 +90,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return d;
   }, [now, setApp, update]);
   const clearAll = useCallback(async () => {
+    trash.current.forEach(x => clearTimeout(x.t)); trash.current.clear();
     await repo.clear(); clearAssets(); const a = rules.defaultApp(); appRef.current = a; setAppState(a); setItems([]);
   }, []);
 
   const value = useMemo<Store>(() => ({
-    ready, items, app, now, get: id => items.find(x => x.id === id), createDraft, update, updateMany, remove, setApp, clearAll,
-  }), [ready, items, app, now, createDraft, update, updateMany, remove, setApp, clearAll]);
+    ready, items, app, now, get: id => items.find(x => x.id === id), createDraft, update, updateMany, remove, restore, setApp, clearAll,
+  }), [ready, items, app, now, createDraft, update, updateMany, remove, restore, setApp, clearAll]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
