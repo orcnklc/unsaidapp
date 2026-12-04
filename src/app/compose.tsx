@@ -31,7 +31,9 @@ const FS = 21, LH = 29;
  * where it goes is decided after Bitti.
  */
 export default function Compose() {
-  const { id: draftId, prompt } = useLocalSearchParams<{ id?: string; prompt?: string }>();
+  const { id: draftId, prompt, sky: skyP } = useLocalSearchParams<{ id?: string; prompt?: string; sky?: string }>();
+  // written from the sky: only words go there, so only words are offered, and the sky switch starts on
+  const fromSky = skyP === '1' && !draftId;
   const { get, createDraft, update, remove, now } = useStore();
   useEffect(() => { track('compose_open'); }, []);
   const { toast } = useFeedback();
@@ -49,7 +51,7 @@ export default function Compose() {
   const editor = useRef<EditorRef>(null);
   const isNew = !existing;
   const empty = blocksEmpty(blocks);
-  const hint = prompt || todayPrompt(now());
+  const hint = fromSky ? 'Gökyüzüne ne bırakmak istersin?' : prompt || todayPrompt(now());
 
   /* ---------- saving as you write ---------- */
   const persist = (bl = blocks): Unsaid | undefined => {
@@ -103,6 +105,7 @@ export default function Compose() {
     const u = persist(); if (!u) return;
     feel('whoosh');
     Keyboard.dismiss();
+    if (fromSky) ui.set({ dec: { id: u.id, pub: true } });
     const go = () => router.replace({ pathname: '/decide/[id]', params: { id: u.id, born: '1' } });
     if (reduce || !editor.current) { go(); return; }
     editor.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
@@ -151,6 +154,12 @@ export default function Compose() {
           </ScrollView>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)' }}>
+            {fromSky ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 4 }}>
+                <Icon name="globe" size={14} color={C.ink3} />
+                <T style={{ fontSize: 12.5, color: C.ink3 }}>Gökyüzüne yalnızca yazı gider</T>
+              </View>
+            ) : <>
             <Tool icon="image" label="Fotoğraf ekle" onPress={() => void photo()} />
             <Tool icon="mic" label="Ses ekle. Basılı tutarsan hemen kaydeder."
               onPressIn={() => { micHeld.current = false; micHold.current = setTimeout(() => { micHeld.current = true; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); Keyboard.dismiss(); setVoice({ auto: true }); }, 450); }}
@@ -161,6 +170,7 @@ export default function Compose() {
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(180,230,200,0.8)' }} />
               <T style={{ fontSize: 12, color: C.ink3 }}>Yalnızca sen</T>
             </View>
+            </>}
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
