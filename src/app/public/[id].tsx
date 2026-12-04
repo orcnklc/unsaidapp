@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
+import { ui } from '../../state/ui';
 import { curVersion, isSealed, publish, redact, textOfBlocks } from '../../domain/rules.ts';
 import { SKY_THEMES, THEME_LABEL, guessTheme, oneLine } from '../../domain/human.ts';
 import { LIVE } from '../../config';
@@ -15,7 +16,6 @@ import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { EASE, SPRING } from '../../ui/motion';
 import { Pearl } from '../../ui/Pearl';
-import { Check } from '../../ui/Sheet';
 import { useNoGalaxy } from '../../ui/sky/SkyContext';
 import { C } from '../../ui/theme';
 import { WordMirror, type WordMirrorRef } from '../../ui/WordMirror';
@@ -30,7 +30,6 @@ export default function Public() {
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
-  const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'gather' | 'launch'>('idle');
   const [theme, setTheme] = useState<string | null>(null);
   const mirror = useRef<WordMirrorRef>(null);
@@ -51,9 +50,13 @@ export default function Public() {
   const corner = theme ?? guessTheme(red);
 
   const send = () => {
-    if (!consent) return;
     feel('light');
-    const done = () => { const p = publish(u, txt, now()); update({ ...p, public: p.public && { ...p.public, theme: corner } }); router.back(); hud('globe', 'Gönderildi'); };
+    // then straight to the sky, where its star lands
+    const done = () => {
+      const p = publish(u, txt, now()); update({ ...p, public: p.public && { ...p.public, theme: corner } });
+      ui.set({ skyTo: u.id }); router.dismissTo('/'); setTimeout(() => router.navigate('/gokyuzu'), 30);
+      hud('globe', 'Gökyüzüne bırakıldı');
+    };
     if (reduce || !bubble.current || !mirror.current) { done(); return; }
     bubble.current.measureInWindow((bx, by, bw, bh) => {
       const cx = bx + bw / 2, cy = by + bh / 2;
@@ -116,7 +119,7 @@ export default function Public() {
               <Info icon="user" text="Profil yok. Adın hiçbir yerde görünmez." />
               <Info icon="shield" text="İsim, telefon ve linkler kendiliğinden gizlenir." />
               {other && <Info icon="image" text="Ses, fotoğraf ve çizim sende kalır; yalnızca yazı gider." />}
-              <Info icon="eye" text="Kısa bir kontrolden sonra yayına girer." />
+              <Info icon="eye" text="Hemen gökyüzünde belirir, seni oraya götürürüz." />
               <Info icon="undo" text="İstediğin zaman geri çekebilirsin." last />
             </View>
           </>
@@ -124,8 +127,12 @@ export default function Public() {
       </ScrollView>
       {!!txt && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 + insets.bottom, gap: 10 }}>
-          <Check on={consent} onChange={setConsent}><T style={{ flex: 1, fontSize: 15 }}>{LIVE ? 'Herkesin okuyabileceğini biliyorum. Kimseyi incitmeyecek, kimsenin bilgisini paylaşmayacağım.' : 'Herkesin okuyabileceğini biliyorum.'}</T></Check>
-          <Btn title="Gökyüzüne gönder" icon="up" disabled={!consent || phase !== 'idle'} onPress={send} />
+          {/* a note, not a box to tick every time */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 }}>
+            <Icon name="info" size={16} color={C.ink3} />
+            <T style={{ flex: 1, fontSize: 13.5, lineHeight: 19, color: C.ink2 }}>Herkes okuyabilir. Kimseyi incitmeyen, kimsenin bilgisini içermeyen bir şey bırak.</T>
+          </View>
+          <Btn title="Gökyüzüne gönder" icon="up" disabled={phase !== 'idle'} onPress={send} />
         </View>
       )}
       {phase === 'launch' && center && <Rise x={center.x} y={center.y - insets.top} H={H} />}

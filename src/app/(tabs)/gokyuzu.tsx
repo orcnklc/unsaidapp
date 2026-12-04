@@ -35,7 +35,7 @@ export default function Gokyuzu() {
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
-  const { past } = useUI();
+  const { past, skyTo } = useUI();
   const map = useRef<MapRef>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [enter, setEnter] = useState<'up' | 'right'>('up');
@@ -199,6 +199,27 @@ export default function Gokyuzu() {
     map.current?.focus(p.x, p.y); tick();
     setTimeout(() => openThought(p), reduce ? 0 : 520);
   };
+
+  /* ---------- just let go: fly to its star and open it ---------- */
+  const placedRef = useRef(placed);
+  const openRef = useRef(openThought);
+  useEffect(() => { placedRef.current = placed; openRef.current = openThought; });
+  useEffect(() => {
+    if (!skyTo || past) return;
+    // give the sky a moment to settle (it may have just been rebuilt on entering)
+    const t = setTimeout(() => {
+      ui.set({ skyTo: null });
+      const p = placedRef.current.find(x => x.h.mine && x.h.eid === skyTo);
+      if (!p) return;
+      setArrived(a => new Set([...a, p.h.id]));
+      map.current?.focus(p.x, p.y);
+      setTimeout(() => {
+        const s = map.current?.screenOf(p.x, p.y); if (s) fx.burst('sparkle', s.x, s.y, { n: 30 });
+        openRef.current(p);
+      }, reduce ? 0 : 650);
+    }, reduce ? 50 : 700);
+    return () => clearTimeout(t);
+  }, [skyTo, past, fx, reduce]);
 
   const mineEntry = reader?.mine ? items.find(e => e.id === reader.eid) : undefined;
   const releasable = items.filter(e => e.state === 'kept' && textOf(e) && !(e.public && ['pending', 'published'].includes(e.public.state))).sort((a, b) => b.createdAt - a.createdAt);

@@ -109,6 +109,8 @@ export default function Decide() {
     router.dismissTo('/');
   }, [setApp, W, H, clock]);
 
+  /** let go into the sky: after home, the sky opens on its star */
+  const toSky = (e: Unsaid) => { ui.set({ skyTo: e.id }); setTimeout(() => router.navigate('/gokyuzu'), 30); };
   /** with "Gökyüzüne de bırak" on: an anonymous, redacted copy goes for review */
   const withPub = (e: Unsaid) => (pub ? publish(e, textOfBlocks(blocksOf(e)), clock()) : e);
 
@@ -120,8 +122,8 @@ export default function Decide() {
     switch (a) {
       case 'd-keep': {
         const e = withPub(keep(u, now)); update(e);
-        if (pub && !reduce) { feel('whoosh'); setLaunch(true); coreO.set(withTiming(0, { duration: 200 })); setTimeout(() => { landHome(e); hud('globe', 'Gökyüzüne bırakıldı'); }, 900); return; }
-        feel('success'); landHome(e); hud(pub ? 'globe' : 'lock', pub ? 'Gökyüzüne bırakıldı' : 'Gizli tutuldu'); return;
+        if (pub && !reduce) { feel('whoosh'); setLaunch(true); coreO.set(withTiming(0, { duration: 200 })); setTimeout(() => { landHome(e); toSky(e); hud('globe', 'Gökyüzüne bırakıldı'); }, 900); return; }
+        feel('success'); landHome(e); if (pub) toSky(e); hud(pub ? 'globe' : 'lock', pub ? 'Gökyüzüne bırakıldı' : 'Gizli tutuldu'); return;
       }
       case 'd-seal': update(keep(u, now)); setSheet('seal'); return;
       case 'd-remind': update(withPub(keep(u, now))); setSheet('remind'); return;

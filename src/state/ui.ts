@@ -13,8 +13,10 @@ export type UIState = {
   unlocked: boolean;
   /** Zaman yolculuğu: looking at a past month's sky */
   past: { key: string; label: string } | null;
+  /** an Unsaid you just let go: the sky opens on its star */
+  skyTo: string | null;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null };
 const subs = new Set<() => void>();
 
 export const ui = {
