@@ -100,6 +100,18 @@ export const REGION_C: Record<string, { x: number; y: number }> = {
   sen: { x: -675, y: 1170 },
 };
 export const SLOTS = 14, SLOTS_NEW = 10;
+/** inside a cluster: newest in the middle, older ones further out, without end */
+export function insidePos(k: string, i: number) { const c = REGION_C[k]; const a = i * 2.39996 + (hash(k) % 6); const r = 74 * Math.sqrt(i + 0.35); return { x: Math.round(c.x + Math.cos(a) * r), y: Math.round(c.y + Math.sin(a) * r) }; }
+export const insideR = (i: number) => 74 * Math.sqrt(i + 0.35);
+/** the faint rings inside a cluster that say how far back you are (list is newest first) */
+export function timeRings(ats: (number | undefined)[], now: number): { r: number; label: string }[] {
+  const D = 86400e3, out: { r: number; label: string }[] = [];
+  for (const [age, label] of [[D, 'BUGÜN'], [7 * D, 'BU HAFTA'], [30 * D, 'BU AY']] as const) {
+    const i = ats.findIndex(t => t !== undefined && now - t > age);
+    if (i > 0) out.push({ r: insideR(i) - 20, label });
+  }
+  return out;
+}
 export function slotPos(th: string, i: number) { const c = REGION_C[th]; const a = i * 2.39996 + (hash(th) % 6); const r = 88 * Math.sqrt(i + 0.7); return { x: Math.round(c.x + Math.cos(a) * r), y: Math.round(c.y + Math.sin(a) * r) }; }
 /** colour of a thought: hue index into HUES */
 export const thoughtHue = (id: string) => [3, 2, 0, 4, 5, 1][hash(id) % 6];

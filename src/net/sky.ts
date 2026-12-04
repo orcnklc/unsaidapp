@@ -33,6 +33,16 @@ export async function fetchSky(cell: string | null, seen: string[]): Promise<{ l
   return { list: Object.values(byId), lit };
 }
 
+/** inside a cluster: all of its words, newest first; pass the oldest one's time for the next page */
+export async function fetchRegion(theme: string, cell: string | null, before: number | null, limit = 60): Promise<{ list: Thought[]; lit: Record<string, string>; done: boolean }> {
+  const { data, error } = await supabase.rpc('sky_region', { p_theme: theme, p_cell: cell, p_before: before ? new Date(before).toISOString() : null, p_limit: limit });
+  if (error) throw error;
+  const rows = (data ?? []) as FeedRow[];
+  const lit: Record<string, string> = {};
+  rows.forEach(r => { if (r.mine_light) lit[r.id] = r.mine_light; });
+  return { list: rows.map(r => theme === 'yakin' ? { ...toThought(r), near: true } : toThought(r)), lit, done: rows.length < limit };
+}
+
 export type MyPost = { id: string; local_id: string; status: string; published_at: string | null; lights: Record<string, number>; echoes: { text: string; at: string }[] };
 export async function myPosts(): Promise<MyPost[]> {
   const { data, error } = await supabase.rpc('my_posts');

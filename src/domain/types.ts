@@ -156,6 +156,8 @@ export interface AppState {
   hintSeen: boolean;
   /** the sky said once that your universe is a locked cluster in it */
   mineHintSeen?: boolean;
+  /** the sky said once that a cluster opens when you come close enough */
+  regionHintSeen?: boolean;
   promptDay: number | null;
   plus: boolean;
   notified: string[];

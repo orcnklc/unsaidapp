@@ -7,13 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  MINE, NEAR, REGIONS, REGION_NAME, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  MINE, NEAR, REGIONS, REGION_NAME, insidePos, insideR, setRemote, timeRings, type Thought, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   thoughtById,
 } from '../../domain/human.ts';
 import { LIVE } from '../../config';
 import { track } from '../../net/usage';
 import { useSync } from '../../state/sync';
 import { findCell } from '../../net/near';
+import { fetchRegion } from '../../net/sky';
 import { entryLabel, isSealed, sealReady, setPublicState, textOf } from '../../domain/rules.ts';
 import { fmtD } from '../../domain/format.ts';
 import { useFeedback } from '../../ui/feedback';
@@ -95,9 +96,58 @@ export default function Gokyuzu() {
   const toMine = useCallback(() => {
     if (diving.current) return;
     diving.current = true; feel('whoosh'); setReading(null); ui.set({ intoMine: true });
-    map.current?.dive();
+    map.current?.dive(MINE);
     setTimeout(() => { diving.current = false; router.navigate('/'); }, reduce ? 0 : 420);
   }, [reduce]);
+
+  /* ---------- inside a cluster: all of its words, newest in the middle, older further out, loaded as you go ---------- */
+  const [inside, setInside] = useState<null | { k: string; list: Thought[]; done: boolean; loading: boolean; failed?: boolean }>(null);
+  const insideRef = useRef(inside);
+  useEffect(() => { insideRef.current = inside; }, [inside]);
+  const loadMore = useCallback(async (k: string, before: number | null) => {
+    setInside(s => (s && s.k === k ? { ...s, loading: true } : s));
+    try {
+      const r = await fetchRegion(k, k === NEAR ? app.settings.cell ?? null : null, before);
+      setRemote(r.list);
+      if (Object.keys(r.lit).length) setApp(a => ({ ...a, human: { ...a.human, lights: { ...r.lit, ...a.human.lights } } }));
+      setInside(s => {
+        if (!s || s.k !== k) return s;
+        const have = new Set(s.list.map(t => t.id));
+        return { ...s, list: [...s.list, ...r.list.filter(t => !have.has(t.id))], done: r.done, loading: false, failed: false };
+      });
+    } catch { setInside(s => (s && s.k === k ? { ...s, loading: false, failed: true } : s)); }
+  }, [app.settings.cell, setApp]);
+  const enterCluster = useCallback((k: string) => {
+    if (past || insideRef.current) return;
+    track('cluster_open');
+    feel('whoosh'); setReading(null); setPick(false);
+    map.current?.dive(k);
+    setTimeout(() => {
+      // the demo sky has no server: its samples of that corner are the whole cluster
+      const demo = LIVE ? [] : humanPool(app, items).filter(h => !h.mine && (k === 'yeni' || h.th === k));
+      setInside({ k, list: demo, done: !LIVE, loading: LIVE });
+      map.current?.open(k);
+      if (LIVE) void loadMore(k, null);
+    }, reduce ? 0 : 450);
+  }, [past, reduce, loadMore, app, items]);
+  const exit = useCallback(() => {
+    const s = insideRef.current; if (!s) return;
+    feel('whoosh'); setReading(null); setPick(false); setInside(null);
+    setTimeout(() => map.current?.fly(s.k), 30);
+  }, []);
+  // further out than what has come so far: the next, older page
+  const onCamInside = useCallback((c: HCam) => {
+    const s = insideRef.current; if (!s || s.done || s.loading || !LIVE) return;
+    const ctr = REGION_C[s.k], wx = (W / 2 - c.x) / c.z, wy = (H / 2 - c.y) / c.z;
+    const reach = Math.hypot(wx - ctr.x, wy - ctr.y) + Math.hypot(W, H) / 2 / c.z;
+    if (reach > insideR(Math.max(0, s.list.length - 1)) * 0.85) void loadMore(s.k, s.list[s.list.length - 1]?.at ?? null);
+  }, [W, H, loadMore]);
+
+  useEffect(() => {
+    if (!region || region === MINE || inside || past || app.regionHintSeen || (region === NEAR && !nearOn)) return;
+    const t = setTimeout(() => { toast('Daha da yakınlaş ve bırak: kümenin içine girersin. Ya da adına bir kez daha dokun.'); setApp(a => ({ ...a, regionHintSeen: true })); }, 1600);
+    return () => clearTimeout(t);
+  }, [region, inside, past, app.regionHintSeen, nearOn, toast, setApp]);
 
   /* ---------- stable slots ---------- */
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,6 +169,14 @@ export default function Gokyuzu() {
       for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (pk[k] || []).forEach((id, i) => { const h = thoughtById(id); if ((id === reading || !pastRead.has(id)) && h) out.push({ h, ...slotPos(k, i), region: k }); });
       return out;
     }
+    if (inside) {
+      // yours of this corner sit among the others by the time they went up
+      const own = pool.filter(h => h.mine && (inside.k === 'yeni' || h.th === inside.k)).map(h => ({ ...h, at: items.find(e => e.id === h.eid)?.public?.publishedAt ?? items.find(e => e.id === h.eid)?.public?.at }));
+      const hidden = new Set(app.human.hidden);
+      const all = [...inside.list.filter(h => !hidden.has(h.id)), ...own].sort((x, y) => (y.at ?? 0) - (x.at ?? 0));
+      all.forEach((h, i) => out.push({ h, ...insidePos(inside.k, i), region: inside.k }));
+      return out;
+    }
     for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { const h = id ? thoughtById(id) : undefined; if (h) out.push({ h, ...slotPos(k, i), region: k }); });
     pool.filter(h => h.mine).forEach((h, i) => {
       // yours sit in the corner you chose, just past the others there
@@ -127,14 +185,15 @@ export default function Gokyuzu() {
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion]);
+  }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion, inside, items, app.human.hidden]);
+  const rings = useMemo(() => (inside ? timeRings(placed.map(p => p.h.at), now()) : []), [inside, placed, now]);
   const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni'] as [string, string], ...REGIONS].map(([key, label]) => ({
     key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean) && (key !== NEAR || nearOn), locked: key === NEAR && !nearOn,
   })), [past, filled.H.slots, nearOn]);
 
   /* ---------- comets: now and then a new Unsaid is born in "Yeni gelenler" ---------- */
   const comet = useCallback(() => {
-    if (past || reading || sheet) return;
+    if (past || reading || sheet || insideRef.current) return;
     const r = receiveNew(app.human, 1); const h = r.added[0]; if (!h) return;
     setApp(a => ({ ...a, human: { ...a.human, newIds: [...a.human.newIds, h.id] } }));
     feel('comet');
@@ -230,6 +289,7 @@ export default function Gokyuzu() {
   useEffect(() => { placedRef.current = placed; openRef.current = openThought; });
   useEffect(() => {
     if (!skyTo || past) return;
+    if (insideRef.current) setInside(null);
     // give the sky a moment to settle (it may have just been rebuilt on entering)
     const t = setTimeout(() => {
       ui.set({ skyTo: null });
@@ -252,8 +312,8 @@ export default function Gokyuzu() {
     <View style={{ flex: 1 }}>
       <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
         glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)} read={h => LIVE && !past && !h.mine && h.id !== reading && app.human.seen.includes(h.id)}
-        onOpen={openThought} onCam={c => { if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion}
-        mine={mineDots} onMine={toMine} />
+        onOpen={openThought} onCam={c => { if (insideRef.current) { onCamInside(c); return; } if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion}
+        mine={mineDots} onMine={toMine} inside={inside?.k ?? null} rings={rings} onEnter={enterCluster} onExit={exit} />
       {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
 
       {/* top: title, three doors, the regions */}
@@ -267,9 +327,17 @@ export default function Gokyuzu() {
             </View>
           ) : (
             // the title says where you are: a region when you are in one, the whole sky when you pull back
-            <Animated.View key={region ?? 'sky'} entering={FadeIn.duration(250)} style={{ flexShrink: 1 }}>
-              <T accessibilityRole="header" numberOfLines={1} style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>{(region && REGION_NAME[region]) || 'Gökyüzü'}</T>
-            </Animated.View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+              {inside && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Kümeden çık, gökyüzüne dön" onPress={() => { tick(); exit(); }} hitSlop={8}
+                  style={({ pressed }) => ({ width: 36, height: 44, marginLeft: -6, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  <Icon name="back" size={20} />
+                </Pressable>
+              )}
+              <Animated.View key={inside ? 'in-' + inside.k : region ?? 'sky'} entering={FadeIn.duration(250)} style={{ flexShrink: 1 }}>
+                <T accessibilityRole="header" numberOfLines={1} style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>{(inside && REGION_NAME[inside.k]) || (region && REGION_NAME[region]) || 'Gökyüzü'}</T>
+              </Animated.View>
+            </View>
           )}
           {past ? (
             <Pressable accessibilityRole="button" onPress={() => { feel('whoosh'); ui.set({ past: null }); }} style={{ minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -283,7 +351,18 @@ export default function Gokyuzu() {
             </View>
           )}
         </View>
-        {!past && <Themes current={region} nearOn={nearOn} mineDot={sealsReady} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else if (k === MINE && region === MINE) toMine(); else map.current?.fly(k); }} />}
+        {!past && !inside && <Themes current={region} nearOn={nearOn} mineDot={sealsReady} onPick={k => {
+          tick();
+          if (k === NEAR && !nearOn) setSheet('near');
+          // a second tap on the corner you are already in takes you inside it
+          else if (k === region) { if (k === MINE) toMine(); else enterCluster(k); }
+          else map.current?.fly(k);
+        }} />}
+        {inside && (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 8, minHeight: 38, justifyContent: 'center' }}>
+            <T style={{ fontSize: 13, color: C.ink3 }}>{inside.list.length || placed.length ? 'Ortada en yeniler, dışarı doğru daha eskiler.' : inside.loading ? 'Açılıyor…' : inside.failed ? 'Bağlantı yok gibi. Biraz sonra tekrar dene.' : 'Bu küme daha yeni doluyor.'}</T>
+          </View>
+        )}
       </View>
 
       {pill && !past && (
@@ -298,14 +377,14 @@ export default function Gokyuzu() {
       {/* while a card is open, the map's own controls step out of the way (they showed through the card) */}
       <View pointerEvents={reader ? 'none' : 'auto'} style={{ opacity: reader ? 0 : 1, position: 'absolute', zIndex: 10, right: 14, bottom: 160, borderRadius: 14, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair, overflow: 'hidden' }}>
         {([['in', 'plus', 'Yakınlaştır'], ['out', 'minus', 'Uzaklaştır'], ['fit', 'fit', 'Bütün haritayı gör']] as const).map(([d, ic, label], i) => (
-          <Pressable key={d} accessibilityRole="button" accessibilityLabel={label} onPress={() => { tick(); map.current?.zoom(d); }}
+          <Pressable key={d} accessibilityRole="button" accessibilityLabel={label} onPress={() => { tick(); if (d === 'fit' && inside) exit(); else map.current?.zoom(d); }}
             style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: C.hair, backgroundColor: pressed ? C.fill1 : 'transparent' })}>
             <Icon name={ic} size={18} />
           </Pressable>
         ))}
       </View>
 
-      {LIVE && !past && !reader && !placed.some(p => !p.h.mine) && (
+      {LIVE && !past && !reader && !inside && !placed.some(p => !p.h.mine) && (
         <View pointerEvents="none" style={{ position: 'absolute', left: 32, right: 32, bottom: 160 + Math.max(0, insets.bottom - 14), alignItems: 'center', zIndex: 5 }}>
           <T style={{ fontSize: 14, lineHeight: 20, color: C.ink2, textAlign: 'center' }}>Gökyüzü daha yeni. Biri bir şey bıraktığında burada bir yıldız yanar.</T>
         </View>

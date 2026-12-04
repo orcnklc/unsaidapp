@@ -27,16 +27,20 @@ export type MapRef = {
   screenOf(x: number, y: number): { x: number; y: number };
   /** coming out of your own universe: start close on its cluster and pull back */
   emerge(): void;
-  /** going into it: dive towards the cluster */
-  dive(): void;
+  /** going into a cluster (yours, or one of the sky's): dive towards it */
+  dive(k: string): void;
+  /** once inside a cluster: pull back a little so it opens around you */
+  open(k: string): void;
 };
 /** what your own cluster shows: one small pearl per Unsaid, nothing else */
 export type MineDot = { id: string; hue: number; sealed: boolean; draft: boolean };
 
 /** zoom tiers: far away only the heart of each region, closer all of it, closest the words themselves */
-const TIER_Z = [0.25, 0.4, 1.1];
-const TIER_CAP = [4, 9, Infinity, Infinity];
-const tierOf = (z: number) => { 'worklet'; return z < TIER_Z[0] ? 0 : z < TIER_Z[1] ? 1 : z < TIER_Z[2] ? 2 : 3; };
+const TIER_Z = [0.25, 0.4];
+const TIER_CAP = [4, 9, Infinity];
+const tierOf = (z: number) => { 'worklet'; return z < TIER_Z[0] ? 0 : z < TIER_Z[1] ? 1 : 2; };
+/** pinch this deep into a cluster and let go: you are inside. Pull back this far from inside: you are out. */
+const ENTER_Z = 1, EXIT_Z = 0.3;
 
 type Props = {
   placed: Placed[];
@@ -55,10 +59,15 @@ type Props = {
   mine: MineDot[];
   /** step into your own universe */
   onMine(): void;
+  /** the cluster you are inside, if any: the rest of the sky steps away */
+  inside: string | null;
+  rings: { r: number; label: string }[];
+  onEnter(k: string): void;
+  onExit(): void;
 };
 
 /** v3's sky map: six regions around "Yeni gelenler", each a soft nebula with its anonymous stars. */
-export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion, mine, onMine }, ref) {
+export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion, mine, onMine, inside, rings, onEnter, onExit }, ref) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -90,7 +99,12 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
       const to = focusCam(c.x * 0.55, c.y * 0.55, Math.max(HZMIN, regionZ() * 0.62)), t = { duration: reduce ? 0 : 1100, easing: CAM };
       x.set(withTiming(to.x, t)); y.set(withTiming(to.y, t)); z.set(withTiming(to.z, t)); onCam(to);
     },
-    dive: () => { const c = REGION_C[MINE]; animateTo(focusCam(c.x, c.y, 1.6)); },
+    dive: k => { const c = REGION_C[k]; if (c) animateTo(focusCam(c.x, c.y, 1.6)); },
+    open: k => {
+      const c = REGION_C[k]; if (!c) return;
+      const to = focusCam(c.x, c.y, 0.7), t = { duration: reduce ? 0 : 900, easing: CAM };
+      x.set(withTiming(to.x, t)); y.set(withTiming(to.y, t)); z.set(withTiming(to.z, t)); onCam(to);
+    },
   }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z, reduce, onCam]);
 
   /* deep dive: the closer you look, the more there is */
@@ -128,6 +142,9 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
   });
   useEffect(() => { sense(x.get(), y.get(), z.get()); }, [sense, x, y, z]);
 
+  // the clusters a pinch can take you into: yours, Yeni, and every region that is not locked
+  const enterable = useMemo(() => [MINE, ...regions.filter(r => !r.locked).map(r => r.key)], [regions]);
+
   /* gestures: drag to travel, pinch to zoom */
   const pan = usePanGesture({
     minDistance: 7,
@@ -144,29 +161,38 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
     onDeactivate: () => {
       'worklet';
       runOnJS(save)();
-      // pinching deep into your own cluster steps you into your universe
-      const cz = z.get(), c = REGION_C[MINE];
+      if (past) return;
+      const cz = z.get();
+      // inside a cluster: pulling far back takes you out into the sky again
+      if (inside) { if (cz < EXIT_Z) runOnJS(onExit)(); return; }
+      // pinching deep into a cluster and letting go there takes you in (yours: into your universe)
+      if (cz < ENTER_Z) return;
       const wx = (W / 2 - x.get()) / cz, wy = (HT + (H - HT - HB) / 2 - y.get()) / cz;
-      if (!past && cz >= 1 && Math.hypot(wx - c.x, wy - c.y) < 330) runOnJS(onMine)();
+      for (const k of enterable) {
+        const c = REGION_C[k];
+        if (Math.hypot(wx - c.x, wy - c.y) < 330) { if (k === MINE) runOnJS(onMine)(); else runOnJS(onEnter)(k); return; }
+      }
     },
   });
   const gesture = useSimultaneousGestures(pan, pinch);
   const world = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: z.get() }] }));
 
   const all = useMemo(() => [['yeni', ''], ...REGIONS], []);
+  const out = !!inside;
   return (
     <View style={StyleSheet.absoluteFill}>
       <Tint region={reg} />
       <GestureDetector gesture={gesture}>
         <View style={StyleSheet.absoluteFill} accessibilityLabel="Gökyüzü haritası. Sürükleyerek gez, iki parmakla yakınlaştır.">
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
-            {all.map(([k]) => <Nebula key={k} k={k} on={reg === k} />)}
-            {!past && <MineCluster dots={mine} z={z} onPress={onMine} />}
-            {regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
+            {all.map(([k]) => (!out ? <Nebula key={k} k={k} on={reg === k} /> : k === inside ? <InsideNebula key={k} c={REGION_C[k]} a={HUES[REGION_HUE[k]].a} k={k} /> : null))}
+            {!past && !out && <MineCluster dots={mine} z={z} onPress={onMine} />}
+            {!out && regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
+            {inside && rings.map(r => <Ring key={r.label} c={REGION_C[inside]} r={r.r} label={r.label} z={z} />)}
             {placed.map(p => {
-              const key = p.h.id + p.region, shown = p.h.mine || reading === p.h.id || (rank.get(key) ?? 0) < TIER_CAP[tier];
+              const key = p.h.id + p.region, shown = out || p.h.mine || reading === p.h.id || (rank.get(key) ?? 0) < TIER_CAP[tier];
               return <Star key={key} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen}
-                hidden={!shown} words={tier === 3 && !reading} />;
+                hidden={!shown} />;
             })}
           </Animated.View>
         </View>
@@ -208,7 +234,7 @@ function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
-function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden, words }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void; hidden: boolean; words: boolean }) {
+function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void; hidden: boolean }) {
   const reduce = useReducedMotion();
   const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
   const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0), ping = useSharedValue(1), dm = useSharedValue(dim ? 1 : 0);
@@ -233,11 +259,9 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden, word
   // while you read one star, the others step back
   useEffect(() => { dm.set(withTiming(dim ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [dim, reduce, dm]);
   // far away the outer stars of a region rest; they come out as you come closer
-  const vis = useSharedValue(hidden ? 0 : 1), wd = useSharedValue(words ? 1 : 0);
+  const vis = useSharedValue(hidden ? 0 : 1);
   useEffect(() => { vis.set(withTiming(hidden ? 0 : 1, { duration: reduce ? 0 : 450, easing: EASE })); }, [hidden, reduce, vis]);
-  useEffect(() => { wd.set(withTiming(words ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [words, reduce, wd]);
   const vs = useAnimatedStyle(() => ({ opacity: vis.get(), transform: [{ scale: 0.6 + 0.4 * vis.get() }] }));
-  const ws = useAnimatedStyle(() => ({ opacity: wd.get() * (faded ? 0.5 : 0.9) }));
   // a read one stays where it is, dimmed and a little smaller
   const fade = faded ? 0.36 : 1, shrink = faded ? 0.82 : 1;
   const ds = useAnimatedStyle(() => ({ opacity: fade * (1 - 0.55 * dm.get()), transform: [{ scale: shrink }] }));
@@ -273,11 +297,33 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden, word
       </Animated.View>
       {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
     </Pressable>
-    {/* closest of all, the words themselves show under their star */}
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -78, top: Math.max(44, s) / 2 + (p.h.mine ? 22 : 4), width: 156, alignItems: 'center' }, ws]}>
-      {words && <T numberOfLines={3} style={{ fontSize: 11, lineHeight: 14, textAlign: 'center', color: C.ink2 }}>{p.h.t}</T>}
     </Animated.View>
-    </Animated.View>
+  );
+}
+
+/** inside a cluster its cloud of colour spreads wide, so the open space still feels like that place */
+function InsideNebula({ c, a, k }: { c: { x: number; y: number }; a: string; k: string }) {
+  const S = 3600;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: c.x - S / 2, top: c.y - S / 2, width: S, height: S }}>
+      <Svg width={S} height={S}>
+        <Defs><RadialGradient id={`nbi${k}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={a} stopOpacity={0.2} /><Stop offset="0.5" stopColor={a} stopOpacity={0.07} /><Stop offset="1" stopColor={a} stopOpacity={0} /></RadialGradient></Defs>
+        <Rect width={S} height={S} fill={`url(#nbi${k})`} />
+      </Svg>
+    </View>
+  );
+}
+
+/** a faint ring inside a cluster: past it, the words are older than today, this week, this month */
+function Ring({ c, r, label, z }: { c: { x: number; y: number }; r: number; label: string; z: SharedValue<number> }) {
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -100 }, { scale: Math.max(10, Math.min(40, 10 / z.get())) / 10 }] }));
+  return (
+    <>
+      <View pointerEvents="none" style={{ position: 'absolute', left: c.x - r, top: c.y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.1)' }} />
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - r - 18, width: 200, alignItems: 'center', transformOrigin: 'center' }, st]}>
+        <T style={{ fontSize: 10, letterSpacing: 1.6, color: 'rgba(255,255,255,0.32)' }}>{label}</T>
+      </Animated.View>
+    </>
   );
 }
 
