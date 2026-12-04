@@ -28,13 +28,13 @@ import { SPRING } from '../../ui/motion';
 import { feel } from '../../ui/feel';
 
 type Act = 'd-keep' | 'd-seal' | 'd-share' | 'd-remind' | 'd-draft' | 'del';
-const DECIDE: { act: Act; icon: IconName; label: string; def?: boolean }[] = [
-  { act: 'd-keep', icon: 'lock', label: 'Gizli tut', def: true },
-  { act: 'd-seal', icon: 'clock', label: 'Mühürle' },
-  { act: 'd-share', icon: 'send', label: 'Birine gönder' },
-  { act: 'd-remind', icon: 'bell', label: 'Hatırlat' },
-  { act: 'd-draft', icon: 'edit', label: 'Taslak kalsın' },
-  { act: 'del', icon: 'wind', label: 'Unut' },
+const DECIDE: { act: Act; icon: IconName; label: string; sub: string; def?: boolean }[] = [
+  { act: 'd-keep', icon: 'lock', label: 'Gizli tut', sub: 'Yalnızca sende kalır', def: true },
+  { act: 'd-seal', icon: 'clock', label: 'Mühürle', sub: 'Seçtiğin güne dek kilitli' },
+  { act: 'd-share', icon: 'send', label: 'Birine gönder', sub: 'Gizli bir linkle' },
+  { act: 'd-remind', icon: 'bell', label: 'Hatırlat', sub: 'Sana geri getirir' },
+  { act: 'd-draft', icon: 'edit', label: 'Taslak kalsın', sub: 'Sonra devam edersin' },
+  { act: 'del', icon: 'wind', label: 'Unut', sub: 'Siler, bırakıp gidersin' },
 ];
 const PUB_BLOCKED = new Set<Act>(['d-seal', 'd-draft', 'del']);
 const CORE = 124;
@@ -171,6 +171,7 @@ export default function Decide() {
         <IconBtn name="back" label="Geri, yazmaya dön" onPress={() => router.replace({ pathname: '/compose', params: { id: u.id } })} />
       </View>
       {!!t && <Fade show={!wait} delay={200}><T numberOfLines={2} style={{ textAlign: 'center', fontSize: 18, fontWeight: '500', color: C.ink2, marginHorizontal: 28 }}>{`“${t}”`}</T></Fade>}
+      <Fade show={!wait} delay={400}><T style={{ textAlign: 'center', fontSize: 14, color: C.ink3, marginTop: 8, marginHorizontal: 28 }}>Ne olsun? Birine dokun ya da yıldızı üstüne sürükle.</T></Fade>
       {needsSupport(t) && (
         <View style={{ marginTop: 6, marginHorizontal: 16, padding: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,215,160,0.09)', flexDirection: 'row', alignItems: 'center', gap: 12, zIndex: 4 }}>
           <View style={{ flex: 1 }}>
@@ -193,7 +194,7 @@ export default function Decide() {
               // v3: something written "Birine" offers sending as the natural choice
               const isDef = typeof u.to === 'string' ? o.act === 'd-share' : !!o.def;
               return <Option key={o.act} o={o} i={i} x={p.x} y={p.y} c={{ x: cx, y: cy }} show={!wait} near={near === i} blocked={blocked} isDef={isDef}
-                label={o.act === 'd-keep' && pub ? 'Tut ve bırak' : o.label} onPress={() => act(o.act)} />;
+                label={o.act === 'd-keep' && pub ? 'Tut ve bırak' : o.label} sub={o.act === 'd-keep' && pub ? 'Sende kalır, gökyüzünde de' : blocked ? '' : o.sub} onPress={() => act(o.act)} />;
             })}
             <View style={{ position: 'absolute', left: cx - CORE / 2, top: cy - CORE / 2, width: CORE, height: CORE, zIndex: 3 }}>
               <Animated.View pointerEvents="none" style={[{ position: 'absolute', inset: -8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' }, shockStyle]} />
@@ -263,7 +264,7 @@ function Guide({ R, x, y, show, pub }: { R: number; x: number; y: number; show: 
 }
 
 /** one choice: springs out from the centre along its spoke */
-function Option({ o, i, x, y, c, show, near, blocked, isDef, label, onPress }: { o: (typeof DECIDE)[number]; i: number; x: number; y: number; c: { x: number; y: number }; show: boolean; near: boolean; blocked: boolean; isDef: boolean; label: string; onPress(): void }) {
+function Option({ o, i, x, y, c, show, near, blocked, isDef, label, sub, onPress }: { o: (typeof DECIDE)[number]; i: number; x: number; y: number; c: { x: number; y: number }; show: boolean; near: boolean; blocked: boolean; isDef: boolean; label: string; sub: string; onPress(): void }) {
   const reduce = useReducedMotion();
   const p = useSharedValue(show && reduce ? 1 : 0);
   useEffect(() => { if (show) p.set(reduce ? 1 : withDelay((0.15 + i * 0.06) * 1000, withTiming(1, { duration: 700, easing: SPRING }))); else p.set(0); }, [show, i, reduce, p]);
@@ -273,15 +274,18 @@ function Option({ o, i, x, y, c, show, near, blocked, isDef, label, onPress }: {
   });
   const def = isDef, warn = o.act === 'del', lit = near || def;
   return (
-    <Animated.View style={[{ position: 'absolute', left: x - 46, top: y - 36, width: 92, alignItems: 'center', gap: 6 }, st]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={onPress} hitSlop={6}
+    <Animated.View style={[{ position: 'absolute', left: x - 54, top: y - 36, width: 108, alignItems: 'center', gap: 6 }, st]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={onPress} hitSlop={6}
         style={({ pressed }) => ({ width: 56, height: 56, alignItems: 'center', justifyContent: 'center', transform: [{ scale: near ? 1.22 : pressed ? 0.92 : 1 }] })}>
         {def && <View style={{ position: 'absolute', width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(255,255,255,0.06)' }} />}
         <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: lit ? C.white : C.fill2 }}>
           <Icon name={o.icon} size={20} color={lit ? C.onWhite : warn ? '#FF9A9A' : '#fff'} />
         </View>
       </Pressable>
-      <T style={{ fontSize: 12, fontWeight: '500', color: C.ink2 }} numberOfLines={1}>{label}</T>
+      <View style={{ alignItems: 'center', gap: 1 }}>
+        <T style={{ fontSize: 13, fontWeight: '600', color: lit ? '#fff' : C.ink }} numberOfLines={1}>{label}</T>
+        {!!sub && <T style={{ fontSize: 11, lineHeight: 14, color: C.ink3, textAlign: 'center' }} numberOfLines={2}>{sub}</T>}
+      </View>
     </Animated.View>
   );
 }
