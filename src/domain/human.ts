@@ -127,8 +127,33 @@ function makeRoom(arr: (string | null)[], queue: string[], H: HumanState, readin
  * Stable slots: a read pearl leaves an empty slot that the region's next unread one drifts into.
  * Returns the new state and which ids just arrived (they animate in).
  */
+/**
+ * Live: a corner always shows its newest words. The ones still among the newest keep their place;
+ * newer ones take the places of those that fell out. The one you are reading never moves.
+ */
+function newestIn(prev: (string | null)[] | undefined, list: Thought[], n: number, reading: string | null, arrived: string[]): (string | null)[] {
+  const want = [...list].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, n).map(h => h.id);
+  const old = (prev || []).slice(0, n); while (old.length < n) old.push(null);
+  if (reading && old.includes(reading) && !want.includes(reading)) { want.pop(); want.push(reading); }
+  const keep = old.map(id => (id && want.includes(id) ? id : null));
+  const rest = want.filter(id => !keep.includes(id));
+  return keep.map((id, i) => {
+    if (id) return id;
+    const nx = rest.shift() ?? null;
+    if (nx && old[i]) arrived.push(nx);
+    return nx;
+  });
+}
+
 export function fillSlots(H: HumanState, reading: string | null): { H: HumanState; arrived: string[] } {
   const slots: Record<string, (string | null)[]> = { ...H.slots }; const arrived: string[] = [];
+  if (LIVE_MODE) {
+    const all = remoteList().filter(h => !gone(H, h.id, reading));
+    for (const [th] of REGIONS) slots[th] = newestIn(slots[th], all.filter(h => (th === NEAR ? !!h.near : h.th === th)), SLOTS, reading, arrived);
+    // Yeni: the newest of all, also shown in their own corner
+    slots.yeni = newestIn(slots.yeni, all, SLOTS_NEW, reading, arrived);
+    return { H: { ...H, slots }, arrived };
+  }
   const used = new Set(Object.entries(slots).filter(([k]) => k !== NEAR).flatMap(([, v]) => v).filter(Boolean) as string[]);
   for (const [th] of REGIONS) {
     const arr = (slots[th] || []).slice(0, SLOTS); while (arr.length < SLOTS) arr.push(null);

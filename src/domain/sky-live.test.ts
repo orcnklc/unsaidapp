@@ -37,3 +37,20 @@ test('live: a near one shows in its own region and in Yakınımdakiler', () => {
   H = fillSlots(H, null).H;
   assert.ok(H.slots.degisim.includes(nid) && H.slots.yakin.includes(nid));
 });
+
+test('live: a new one shows even when its corner is full of unread ones, and leads Yeni', () => {
+  setLiveMode(true);
+  const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`;
+  setRemote(Array.from({ length: SLOTS }, (_, i) => ({ id: id(i), th: 'umut', t: 'u', remote: true, at: 1000 + i })));
+  let H = { ...defaultApp().human };
+  H = fillSlots(H, null).H;
+  const before = [...H.slots.umut];
+  setRemote([{ id: id(500), th: 'umut', t: 'yeni', remote: true, at: 5000 }]);
+  const r = fillSlots(H, null);
+  assert.ok(r.H.slots.umut.includes(id(500)), 'the new one is in its corner');
+  assert.ok(r.H.slots.yeni.includes(id(500)), 'and in Yeni');
+  assert.ok(r.arrived.includes(id(500)), 'it arrives with the animation');
+  // only the oldest one made room; the rest kept their places
+  assert.equal(r.H.slots.umut.filter((x, i) => x === before[i]).length, SLOTS - 1);
+  setLiveMode(false);
+});
