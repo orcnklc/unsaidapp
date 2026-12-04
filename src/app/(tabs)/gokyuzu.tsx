@@ -308,7 +308,7 @@ export default function Gokyuzu() {
             {LIVE ? (
               <>
                 <Feat icon="user" title="Profil yok" sub="Kimin yazdığını kimse görmez, biz de göstermeyiz." />
-                <Feat icon="sun" title="Sayı yok" sub="Işığın hemen gider. Kaç kişi olduğu yazmaz, kim olduğu da." />
+                <Feat icon="sun" title="Sayı yok" sub="Işıklar saat başı toplu gelir, kaç kişi olduğu yazmaz." />
                 <Feat icon="flag" title="Güvenlik" sub="Kişisel bilgiler gizlenir, bildirilen yazılar kalkar." />
                 <Feat icon="info" title="Yeni bir gökyüzü" sub="Burada sadece gerçek insanların bıraktıkları var. İlk yıldızlardan biri sen olabilirsin." />
               </>

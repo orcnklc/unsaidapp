@@ -19,7 +19,9 @@ export default function Felt() {
   const { items, app, setApp, now } = useStore();
   const { toast } = useFeedback();
   const insets = useSafeAreaInsets();
-  const mine = items.filter(e => e.public && ['pending', 'published'].includes(e.public.state)).sort((a, b) => (b.public!.at || 0) - (a.public!.at || 0));
+  // the ones something reached come first, so "Biri, seni anladı." leads straight to them
+  const mine = items.filter(e => e.public && ['pending', 'published'].includes(e.public.state))
+    .sort((a, b) => (receivedLights(b, now()).length ? 1 : 0) - (receivedLights(a, now()).length ? 1 : 0) || (b.public!.at || 0) - (a.public!.at || 0));
   const lit = Object.keys(app.human.lights).filter(id => !app.human.hidden.includes(id)).map(id => thoughtById(id)).filter(h => !!h);
   const [tab, setTab] = useState<'in' | 'out' | 'read'>(tab0 ?? (mine.length ? 'in' : 'out'));
   // what you read in the sky, newest first: a read star never comes back, so here is where you find it again
