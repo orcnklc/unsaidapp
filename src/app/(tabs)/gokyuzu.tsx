@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
 import { ui, useUI } from '../../state/ui';
 import {
-  NEAR, REGIONS, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
+  MINE, NEAR, REGIONS, REGION_C, SLOTS, THEME_LABEL, oneLine, fillSlots, findThought, glowOf, humanEnter, humanPool, myLight, pastPick, receiveNew, receivedLights, receivedNotes, slotPos, twinOf,
   thoughtById,
 } from '../../domain/human.ts';
 import { LIVE } from '../../config';
@@ -23,7 +23,7 @@ import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconPaths';
 import { Btn, IconBtn, Opt, T, tick } from '../../ui/kit';
 import { Sheet, SheetHead } from '../../ui/Sheet';
-import { HumanMap, type HCam, type MapRef, type Placed } from '../../ui/human/HumanMap';
+import { HumanMap, type HCam, type MapRef, type MineDot, type Placed } from '../../ui/human/HumanMap';
 import { ThoughtCard } from '../../ui/human/ThoughtCard';
 import { C } from '../../ui/theme';
 
@@ -74,6 +74,29 @@ export default function Gokyuzu() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [past]));
   useEffect(() => { if (!pill) return; const t = setTimeout(() => setPill(false), 5200); return () => clearTimeout(t); }, [pill]);
+
+  /* ---------- your own universe: a cluster of this sky; out of it and back in ---------- */
+  useFocusEffect(useCallback(() => {
+    if (past || !ui.get().fromMine) return;
+    ui.set({ fromMine: false });
+    const t = setTimeout(() => map.current?.emerge(), 30);
+    // the first time only: what that locked cluster is
+    let h: ReturnType<typeof setTimeout> | undefined;
+    if (!latest.current.introSeen) return () => clearTimeout(t);
+    if (!app.mineHintSeen) {
+      h = setTimeout(() => { toast('Kilitli küme senin evrenin. Yalnızca sen görürsün. Yakınlaştır ya da dokun, içine girersin.'); setApp(a => ({ ...a, mineHintSeen: true })); }, reduce ? 0 : 1300);
+    }
+    return () => { clearTimeout(t); if (h) clearTimeout(h); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [past]));
+  const mineDots: MineDot[] = useMemo(() => [...items].sort((a, b) => b.createdAt - a.createdAt).map(u => ({ id: u.id, hue: u.hue, sealed: isSealed(u), draft: u.state === 'draft' })), [items]);
+  const diving = useRef(false);
+  const toMine = useCallback(() => {
+    if (diving.current) return;
+    diving.current = true; feel('whoosh'); setReading(null);
+    map.current?.dive();
+    setTimeout(() => { diving.current = false; router.navigate('/'); }, reduce ? 0 : 420);
+  }, [reduce]);
 
   /* ---------- stable slots ---------- */
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,7 +251,8 @@ export default function Gokyuzu() {
     <View style={{ flex: 1 }}>
       <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
         glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)} read={h => LIVE && !past && !h.mine && h.id !== reading && app.human.seen.includes(h.id)}
-        onOpen={openThought} onCam={c => { if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion} />
+        onOpen={openThought} onCam={c => { if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion}
+        mine={mineDots} onMine={toMine} />
       {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
 
       {/* top: title, three doors, the regions */}
@@ -253,7 +277,7 @@ export default function Gokyuzu() {
             </View>
           )}
         </View>
-        {!past && <Themes current={region} nearOn={nearOn} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else map.current?.fly(k); }} />}
+        {!past && <Themes current={region} nearOn={nearOn} onPick={k => { tick(); if (k === NEAR && !nearOn) setSheet('near'); else if (k === MINE && region === MINE) toMine(); else map.current?.fly(k); }} />}
       </View>
 
       {pill && !past && (
@@ -394,13 +418,14 @@ function Themes({ current, nearOn, onPick }: { current: string | null; nearOn: b
   useEffect(() => { if (current && xs.current[current] !== undefined) ref.current?.scrollTo({ x: Math.max(0, xs.current[current] - 120), animated: true }); }, [current]);
   return (
     <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 }} accessibilityLabel="Bölgeler">
-      {[['yeni', 'Yeni'] as [string, string], ...REGIONS.map(([k]) => [k, THEME_LABEL[k]] as [string, string])].map(([k, l]) => {
+      {[[MINE, 'Senin'] as [string, string], ['yeni', 'Yeni'] as [string, string], ...REGIONS.map(([k]) => [k, THEME_LABEL[k]] as [string, string])].map(([k, l]) => {
         const on = current === k;
         return (
           <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} onLayout={e => { xs.current[k] = e.nativeEvent.layout.x; }} onPress={() => onPick(k)}
             style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 9, justifyContent: 'center', backgroundColor: on ? 'rgba(255,255,255,0.14)' : C.fill1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               {k === NEAR && <Icon name={nearOn ? 'pin' : 'lock'} size={12} color={on ? '#fff' : C.ink2} />}
+              {k === MINE && <Icon name="lock" size={12} color={on ? '#fff' : C.ink2} />}
               <T style={{ fontSize: 13, fontWeight: '500', color: on ? '#fff' : C.ink2 }}>{l}</T>
             </View>
           </Pressable>

@@ -6,17 +6,18 @@ import { Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../state/store';
-import { dayKey, todayPrompt } from '../../domain/rules.ts';
+import { dayKey, sealReady, todayPrompt } from '../../domain/rules.ts';
 import { Board } from '../../ui/board/Board';
 import { EntryList } from '../../ui/EntryList';
 import { Icon } from '../../ui/Icon';
 import { IconBtn, Seg, T, Void, tick } from '../../ui/kit';
 import { C } from '../../ui/theme';
 import { useSky } from '../../ui/sky/SkyContext';
-import { useUI } from '../../state/ui';
+import { ui, useUI } from '../../state/ui';
+import { ZamanView } from '../../ui/ZamanView';
 
 
-/** Evren: your own galaxy (board) or the same Unsaids as a list. */
+/** Senin evrenin: your own cluster of the sky, seen as a galaxy (board), a list, or in time (Zaman). Only you see it. */
 export default function Evren() {
   const { items, ready, app, setApp, update, now: clock, get } = useStore();
   const insets = useSafeAreaInsets();
@@ -26,18 +27,29 @@ export default function Evren() {
   const { quietUntil } = useUI();
   const { galaxy } = useSky();
   // the list and the empty state have no galaxy behind them
-  useEffect(() => { if (view === 'list' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
-  const showPrompt = items.length > 0 && view === 'board' && app.promptDay !== dayKey(now) && quietUntil <= now;
+  useEffect(() => { if (view !== 'board' || !items.length) galaxy.set(null); }, [view, items.length, galaxy]);
+  const sealsReady = items.some(u => sealReady(u, now));
+  const showPrompt = items.length > 0 && view === 'board' && !sealsReady && app.promptDay !== dayKey(now) && quietUntil <= now;
   const open = (id: string) => router.push(`/unsaid/${id}`);
 
   const chrome = (
     <View onLayout={e => setHeadH(e.nativeEvent.layout.height)} pointerEvents="box-none" style={{ paddingTop: insets.top }}>
       <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T style={{ fontSize: 22, fontWeight: '300', letterSpacing: 3.5 }}>unsaid.</T>
-        <IconBtn name="search" label="Ara" onPress={() => router.push('/search')} />
+        <View>
+          <T style={{ fontSize: 22, fontWeight: '300', letterSpacing: 3.5 }}>unsaid.</T>
+          {/* this is a corner of the same sky, but nobody else can ever see it */}
+          <View accessible accessibilityLabel="Senin evrenin. Yalnızca sen görürsün." style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>
+            <Icon name="lock" size={11} color={C.ink3} />
+            <T style={{ fontSize: 12, color: C.ink3 }}>Senin evrenin · yalnızca sen görürsün</T>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <IconBtn name="search" label="Ara" onPress={() => router.push('/search')} />
+          <IconBtn name="globe" label="Gökyüzüne çık" onPress={() => { tick(); ui.set({ fromMine: true }); router.navigate('/gokyuzu'); }} />
+        </View>
       </View>
       <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }]} />
+        <Seg label="Görünüm" value={view} onChange={v => setApp(a => ({ ...a, view: v }))} options={[{ k: 'board', label: 'Evren', icon: 'orbs' }, { k: 'list', label: 'Liste', icon: 'list' }, { k: 'zaman', label: 'Zaman', icon: 'clock' }]} />
         <Count n={items.length} />
       </View>
     </View>
@@ -75,13 +87,22 @@ export default function Evren() {
           onMove={(id, pos) => { const u = get(id); if (u) update({ ...u, pos }); }}
           onCam={c => setApp(a => ({ ...a, camera: c }))}
           onHintSeen={() => setApp(a => ({ ...a, hintSeen: true }))}
-          onToHuman={() => router.navigate('/gokyuzu')} photoPreviews={app.settings.photoPreviews} />
+          onToHuman={() => { ui.set({ fromMine: true }); router.navigate('/gokyuzu'); }} photoPreviews={app.settings.photoPreviews} />
       )}
       {view === 'list' && <EntryList list={items} now={now} onOpen={open} top={headH} />}
+      {view === 'zaman' && <ZamanView top={headH} />}
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         {view === 'board' && <LinearGradient pointerEvents="none" colors={['rgba(5,5,9,0.9)', 'rgba(5,5,9,0.9)', 'rgba(5,5,9,0)']} locations={[0, 0.58, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headH + 26 }} />}
-        {view === 'list' && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headH, backgroundColor: 'rgba(5,5,9,0.9)' }} />}
+        {view !== 'board' && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headH, backgroundColor: 'rgba(5,5,9,0.9)' }} />}
         {chrome}
+        {sealsReady && view !== 'zaman' && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Açılmaya hazır bir mühür var. Zaman’a git."
+            onPress={() => { tick(); setApp(a => ({ ...a, view: 'zaman' })); }}
+            style={({ pressed }) => ({ alignSelf: 'center', marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? C.fill2 : 'rgba(190,175,255,0.12)', borderWidth: 1, borderColor: C.hair })}>
+            <Icon name="unlock" size={14} color={C.ink} />
+            <T style={{ fontSize: 13, fontWeight: '600' }}>Açılmaya hazır bir mühür var</T>
+          </Pressable>
+        )}
         {showPrompt && (
           <View style={{ marginHorizontal: 14, marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 8, paddingRight: 6, borderRadius: 16, backgroundColor: C.glass, borderWidth: 1, borderColor: C.hair }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Bugünün sorusu: ${todayPrompt(now)}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}

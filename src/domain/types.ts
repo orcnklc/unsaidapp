@@ -152,8 +152,10 @@ export interface AppState {
   clockOffset: number;
   human: HumanState;
   camera: { x: number; y: number; z: number } | null;
-  view: 'board' | 'list';
+  view: 'board' | 'list' | 'zaman';
   hintSeen: boolean;
+  /** the sky said once that your universe is a locked cluster in it */
+  mineHintSeen?: boolean;
   promptDay: number | null;
   plus: boolean;
   notified: string[];

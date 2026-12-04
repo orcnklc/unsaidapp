@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react';
-import { LIVE } from '../../config';
+import { LIVE } from '../config';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
-import { useStore } from '../../state/store';
-import type { Unsaid } from '../../domain/types.ts';
-import { DAY, KIND_LABEL, blocksOf, dayKey, deliverAt, entryLabel, grantState, isSealed, kindOf, sealReady, textOf } from '../../domain/rules.ts';
-import { fmtDT } from '../../domain/format.ts';
-import { Icon } from '../../ui/Icon';
-import type { IconName } from '../../ui/iconPaths';
-import { Chip, T, tick } from '../../ui/kit';
-import { EASE } from '../../ui/motion';
-import { Pearl } from '../../ui/Pearl';
-import { useNoGalaxy } from '../../ui/sky/SkyContext';
-import { C } from '../../ui/theme';
+import { useStore } from '../state/store';
+import type { Unsaid } from '../domain/types.ts';
+import { DAY, KIND_LABEL, blocksOf, dayKey, deliverAt, entryLabel, grantState, isSealed, kindOf, sealReady, textOf } from '../domain/rules.ts';
+import { fmtDT } from '../domain/format.ts';
+import { Icon } from './Icon';
+import type { IconName } from './iconPaths';
+import { Chip, T, tick } from './kit';
+import { EASE } from './motion';
+import { Pearl } from './Pearl';
+import { C } from './theme';
 
 /** v3's remaining-time words */
 function fmtLeft(ms: number) {
@@ -28,11 +26,9 @@ function fmtLeft(ms: number) {
 function leftParts(ms: number): [number, string] { const d = Math.floor(ms / DAY), h = Math.floor(ms / 3600e3), m = Math.max(1, Math.ceil(ms / 60e3)); return d >= 1 ? [d, 'gün kaldı'] : h >= 1 ? [h, 'saat kaldı'] : [m, 'dk kaldı']; }
 function agoLabel(ts: number, now: number) { const d = Math.floor((now - ts) / DAY); if (d >= 60) return Math.floor(d / 30) + ' ay önce'; if (d >= 14) return Math.floor(d / 7) + ' hafta önce'; return d + ' gün önce'; }
 
-/** Zaman: what comes back to you, and what is on its way to others. */
-export default function Zaman() {
-  useNoGalaxy();
+/** Zaman: what comes back to you, and what is on its way to others. Lives inside your own universe, next to Evren and Liste. */
+export function ZamanView({ top }: { top: number }) {
   const { items, now: clock } = useStore();
-  const insets = useSafeAreaInsets();
   const [, tickNow] = useState(0);
   useEffect(() => { const iv = setInterval(() => tickNow(x => x + 1), 30000); return () => clearInterval(iv); }, []);
   const now = clock();
@@ -49,11 +45,8 @@ export default function Zaman() {
   let i = 0;
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <View style={{ minHeight: 56, paddingHorizontal: 16, justifyContent: 'center' }}>
-        <T accessibilityRole="header" style={{ fontSize: 28, fontWeight: '500', letterSpacing: -0.56 }}>Zaman</T>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: top + 4, paddingBottom: 120 }}>
         <Group title="Sana dönecekler" sub="Mühürlediklerin ve hatırlatmaların">
           {ready.length > 0 && (
             <Sect title="AÇILMAYA HAZIR">

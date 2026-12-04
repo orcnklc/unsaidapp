@@ -15,8 +15,10 @@ export type UIState = {
   past: { key: string; label: string } | null;
   /** an Unsaid you just let go: the sky opens on its star */
   skyTo: string | null;
+  /** you just stepped out of your own universe: the sky opens close on its cluster and pulls back */
+  fromMine: boolean;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false };
 const subs = new Set<() => void>();
 
 export const ui = {

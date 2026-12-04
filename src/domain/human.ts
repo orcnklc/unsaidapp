@@ -87,13 +87,17 @@ export const isSample = (h: Thought) => LIVE_MODE && !h.remote && !h.mine;
 
 const RING: [string, string][] = [['aile', 'Aile'], ['ozlem', 'Özlem'], ['degisim', 'Değişim'], ['umut', 'Umut'], ['gurur', 'Gurur'], ['sevgi', 'Sevgi']];
 export const REGIONS: [string, string][] = [...RING, [NEAR, 'Yakınımdakiler']];
-export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni'], ...REGIONS]);
-export const REGION_HUE: Record<string, number> = { aile: 1, ozlem: 3, degisim: 2, umut: 5, gurur: 0, sevgi: 4, yeni: 0, yakin: 4 };
+/** your own universe: one cluster of the sky that only you ever see (nothing of it is sent anywhere) */
+export const MINE = 'sen';
+export const REGION_NAME: Record<string, string> = Object.fromEntries([['yeni', 'Yeni'], ...REGIONS, [MINE, 'Senin evrenin']]);
+export const REGION_HUE: Record<string, number> = { aile: 1, ozlem: 3, degisim: 2, umut: 5, gurur: 0, sevgi: 4, yeni: 0, yakin: 4, sen: 0 };
 export const REGION_C: Record<string, { x: number; y: number }> = {
   ...Object.fromEntries(RING.map(([k], i) => { const a = ((-90 + i * 60) * Math.PI) / 180; return [k, { x: Math.round(Math.cos(a) * 780), y: Math.round(Math.sin(a) * 780) }]; })),
   yeni: { x: 0, y: 0 },
   // out in the gap between Aile and Özlem, a little apart from the rest
   yakin: { x: 675, y: -1170 },
+  // and yours, mirrored on the other side, between Umut and Gurur
+  sen: { x: -675, y: 1170 },
 };
 export const SLOTS = 14, SLOTS_NEW = 10;
 export function slotPos(th: string, i: number) { const c = REGION_C[th]; const a = i * 2.39996 + (hash(th) % 6); const r = 88 * Math.sqrt(i + 0.7); return { x: Math.round(c.x + Math.cos(a) * r), y: Math.round(c.y + Math.sin(a) * r) }; }

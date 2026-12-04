@@ -6,7 +6,7 @@ import Animated, {
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GLOW, REGIONS, REGION_C, REGION_HUE, REGION_NAME, thoughtHue, type Thought } from '../../domain/human.ts';
+import { GLOW, MINE, REGIONS, REGION_C, REGION_HUE, REGION_NAME, thoughtHue, type Thought } from '../../domain/human.ts';
 import { hash } from '../../domain/rules.ts';
 import { Icon } from '../Icon';
 import { T } from '../kit';
@@ -25,7 +25,18 @@ export type MapRef = {
   focus(x: number, y: number): void;
   /** where a thought sits on screen right now (for effects) */
   screenOf(x: number, y: number): { x: number; y: number };
+  /** coming out of your own universe: start close on its cluster and pull back */
+  emerge(): void;
+  /** going into it: dive towards the cluster */
+  dive(): void;
 };
+/** what your own cluster shows: one small pearl per Unsaid, nothing else */
+export type MineDot = { id: string; hue: number; sealed: boolean; draft: boolean };
+
+/** zoom tiers: far away only the heart of each region, closer all of it, closest the words themselves */
+const TIER_Z = [0.25, 0.4, 1.1];
+const TIER_CAP = [4, 9, Infinity, Infinity];
+const tierOf = (z: number) => { 'worklet'; return z < TIER_Z[0] ? 0 : z < TIER_Z[1] ? 1 : z < TIER_Z[2] ? 2 : 3; };
 
 type Props = {
   placed: Placed[];
@@ -41,10 +52,13 @@ type Props = {
   onOpen(p: Placed): void;
   onCam(c: HCam): void;
   onRegion(r: string | null): void;
+  mine: MineDot[];
+  /** step into your own universe */
+  onMine(): void;
 };
 
 /** v3's sky map: six regions around "Yeni gelenler", each a soft nebula with its anonymous stars. */
-export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion }, ref) {
+export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion, mine, onMine }, ref) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -70,7 +84,23 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
     // the read star lands in the middle of the open sky between the header and the card
     focus: (fx, fy) => { const zz = Math.max(z.get(), 0.75); animateTo({ z: zz, x: W / 2 - fx * zz, y: (HT + H * 0.5) / 2 - fy * zz }); },
     screenOf: (wx, wy) => ({ x: x.get() + wx * z.get(), y: y.get() + wy * z.get() }),
-  }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z]);
+    emerge: () => {
+      const c = REGION_C[MINE], near = focusCam(c.x, c.y, 1.5);
+      x.set(near.x); y.set(near.y); z.set(near.z);
+      const to = focusCam(c.x * 0.55, c.y * 0.55, Math.max(HZMIN, regionZ() * 0.62)), t = { duration: reduce ? 0 : 1100, easing: CAM };
+      x.set(withTiming(to.x, t)); y.set(withTiming(to.y, t)); z.set(withTiming(to.z, t)); onCam(to);
+    },
+    dive: () => { const c = REGION_C[MINE]; animateTo(focusCam(c.x, c.y, 1.6)); },
+  }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z, reduce, onCam]);
+
+  /* deep dive: the closer you look, the more there is */
+  const [tier, setTier] = useState(() => tierOf(init.z));
+  useAnimatedReaction(() => tierOf(z.get()), (t, prev) => { if (t !== prev) runOnJS(setTier)(t); });
+  const rank = useMemo(() => {
+    const per: Record<string, number> = {}, out = new Map<string, number>();
+    for (const p of placed) { if (p.h.mine) continue; const k = p.region; out.set(p.h.id + k, per[k] ?? 0); per[k] = (per[k] ?? 0) + 1; }
+    return out;
+  }, [placed]);
 
   // the sky behind follows: a warm galaxy for a past month, the human galaxy otherwise
   useAnimatedReaction(() => [x.get(), y.get(), z.get()] as const, ([cx, cy, cz]) => {
@@ -111,7 +141,14 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
       const cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * sc)), f = nz / cz;
       x.set(e.focalX - (e.focalX - x.get()) * f); y.set(e.focalY - (e.focalY - y.get()) * f); z.set(nz);
     },
-    onDeactivate: () => { 'worklet'; runOnJS(save)(); },
+    onDeactivate: () => {
+      'worklet';
+      runOnJS(save)();
+      // pinching deep into your own cluster steps you into your universe
+      const cz = z.get(), c = REGION_C[MINE];
+      const wx = (W / 2 - x.get()) / cz, wy = (HT + (H - HT - HB) / 2 - y.get()) / cz;
+      if (!past && cz >= 1 && Math.hypot(wx - c.x, wy - c.y) < 330) runOnJS(onMine)();
+    },
   });
   const gesture = useSimultaneousGestures(pan, pinch);
   const world = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: z.get() }] }));
@@ -124,8 +161,13 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
         <View style={StyleSheet.absoluteFill} accessibilityLabel="Gökyüzü haritası. Sürükleyerek gez, iki parmakla yakınlaştır.">
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             {all.map(([k]) => <Nebula key={k} k={k} on={reg === k} />)}
+            {!past && <MineCluster dots={mine} z={z} onPress={onMine} />}
             {regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
-            {placed.map(p => <Star key={p.h.id + p.region} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen} />)}
+            {placed.map(p => {
+              const key = p.h.id + p.region, shown = p.h.mine || reading === p.h.id || (rank.get(key) ?? 0) < TIER_CAP[tier];
+              return <Star key={key} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen}
+                hidden={!shown} words={tier === 3 && !reading} />;
+            })}
           </Animated.View>
         </View>
       </GestureDetector>
@@ -166,7 +208,7 @@ function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
-function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void }) {
+function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden, words }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void; hidden: boolean; words: boolean }) {
   const reduce = useReducedMotion();
   const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
   const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0), ping = useSharedValue(1), dm = useSharedValue(dim ? 1 : 0);
@@ -190,6 +232,12 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen }: { p: Place
   }, [reading, reduce, ring, ping]);
   // while you read one star, the others step back
   useEffect(() => { dm.set(withTiming(dim ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [dim, reduce, dm]);
+  // far away the outer stars of a region rest; they come out as you come closer
+  const vis = useSharedValue(hidden ? 0 : 1), wd = useSharedValue(words ? 1 : 0);
+  useEffect(() => { vis.set(withTiming(hidden ? 0 : 1, { duration: reduce ? 0 : 450, easing: EASE })); }, [hidden, reduce, vis]);
+  useEffect(() => { wd.set(withTiming(words ? 1 : 0, { duration: reduce ? 0 : 400, easing: EASE })); }, [words, reduce, wd]);
+  const vs = useAnimatedStyle(() => ({ opacity: vis.get(), transform: [{ scale: 0.6 + 0.4 * vis.get() }] }));
+  const ws = useAnimatedStyle(() => ({ opacity: wd.get() * (faded ? 0.5 : 0.9) }));
   // a read one stays where it is, dimmed and a little smaller
   const fade = faded ? 0.36 : 1, shrink = faded ? 0.82 : 1;
   const ds = useAnimatedStyle(() => ({ opacity: fade * (1 - 0.55 * dm.get()), transform: [{ scale: shrink }] }));
@@ -200,8 +248,10 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen }: { p: Place
   const os = useAnimatedStyle(() => ({ transform: [{ rotate: `${orb.get() * 360}deg` }] }));
   const hs = s * 2.24;
   return (
+    <Animated.View pointerEvents={hidden ? 'none' : 'box-none'} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={hidden}
+      style={[{ position: 'absolute', left: p.x, top: p.y, width: 0, height: 0 }, vs]}>
     <Pressable accessibilityRole="button" accessibilityLabel={p.h.mine ? 'Senin bıraktığın Unsaid' : faded ? 'Okuduğun bir Unsaid' : p.region === 'yeni' ? 'Yeni bir Unsaid' : 'Anonim bir Unsaid'} onPress={() => onOpen(p)}
-      style={{ position: 'absolute', left: p.x - Math.max(44, s) / 2, top: p.y - Math.max(44, s) / 2, width: Math.max(44, s), height: Math.max(44, s), alignItems: 'center', justifyContent: 'center' }}>
+      style={{ position: 'absolute', left: -Math.max(44, s) / 2, top: -Math.max(44, s) / 2, width: Math.max(44, s), height: Math.max(44, s), alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, float, ds]}>
         {glow > 0 && (
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: hs, height: hs }, halo]}>
@@ -223,6 +273,44 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen }: { p: Place
       </Animated.View>
       {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
     </Pressable>
+    {/* closest of all, the words themselves show under their star */}
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -78, top: Math.max(44, s) / 2 + (p.h.mine ? 22 : 4), width: 156, alignItems: 'center' }, ws]}>
+      {words && <T numberOfLines={3} style={{ fontSize: 11, lineHeight: 14, textAlign: 'center', color: C.ink2 }}>{p.h.t}</T>}
+    </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** your own universe as one cluster of the sky: a pearl per Unsaid inside a locked ring. Only drawn on your phone. */
+function MineCluster({ dots, z, onPress }: { dots: MineDot[]; z: SharedValue<number>; onPress(): void }) {
+  const c = REGION_C[MINE], R = 300;
+  const shown = dots.slice(0, 30);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -150 }, { scale: Math.max(13, Math.min(64, 11 / z.get())) / 13 }] }));
+  const hue = HUES[REGION_HUE[MINE]];
+  return (
+    <>
+      <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 410, top: c.y - 410, width: 820, height: 820 }}>
+        <Svg width={820} height={820}>
+          <Defs><RadialGradient id="nebsen" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={hue.a} stopOpacity={0.24} /><Stop offset="1" stopColor={hue.a} stopOpacity={0} /></RadialGradient></Defs>
+          <Rect width={820} height={820} fill="url(#nebsen)" />
+        </Svg>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Senin evrenin, ${dots.length} Unsaid. Yalnızca sen görürsün. Dokun ve içeri gir.`} onPress={() => { feel('whoosh'); onPress(); }}
+        style={{ position: 'absolute', left: c.x - R, top: c.y - R, width: R * 2, height: R * 2, borderRadius: R, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(200,190,255,0.28)' }}>
+        {shown.map((d, i) => {
+          const a = i * 2.39996, r = shown.length === 1 ? 0 : 52 * Math.sqrt(i + 0.7);
+          return <View key={d.id} pointerEvents="none" style={{ position: 'absolute', left: R + Math.cos(a) * r - 28, top: R + Math.sin(a) * r - 28 }}><Pearl hue={d.hue} size={56} sealed={d.sealed} draft={d.draft} still /></View>;
+        })}
+        {!dots.length && <View pointerEvents="none" style={{ position: 'absolute', left: R - 14, top: R - 14, opacity: 0.5 }}><Icon name="pen" size={28} color={C.ink2} /></View>}
+      </Pressable>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - R - 46, width: 300, alignItems: 'center', transformOrigin: 'center' }, st]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <Icon name="lock" size={12} color={C.ink2} />
+          <T style={{ fontSize: 13, fontWeight: '500', letterSpacing: 1.6, color: C.ink2 }}>SENİN EVRENİN</T>
+        </View>
+        <T style={{ fontSize: 10, letterSpacing: 1, color: C.ink3, marginTop: 2 }}>YALNIZCA SEN GÖRÜRSÜN</T>
+      </Animated.View>
+    </>
   );
 }
 
