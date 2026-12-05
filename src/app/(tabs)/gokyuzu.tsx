@@ -50,6 +50,10 @@ export default function Gokyuzu() {
   const [streaks, setStreaks] = useState<{ k: number; x: number; y: number }[]>([]);
   const [start, setStart] = useState<HCam | null>(app.human.cam);
   const [mapKey, setMapKey] = useState(0);
+  // inside a cluster (Aile, Yeni…): all of its words; null out in the sky
+  const [inside, setInside] = useState<null | { k: string; list: Thought[]; done: boolean; loading: boolean; failed?: boolean }>(null);
+  const insideRef = useRef(inside);
+  useEffect(() => { insideRef.current = inside; }, [inside]);
   const H0 = app.human;
   const { skyVersion, refreshSky, queue } = useSync();
   // the real sky: fetched when you come in, and now and then while you look
@@ -69,7 +73,8 @@ export default function Gokyuzu() {
     const cur = latest.current; // always the newest state, never the one from the first visit
     const e = humanEnter(cur, now());
     setApp(a => ({ ...a, human: humanEnter(a.human, now()).H }));
-    if (e.fresh || !cur.cam) { setStart(null); setMapKey(k => k + 1); }
+    // inside a cluster the sky stays as it is: starting over from the middle would show an empty, emptied sky
+    if ((e.fresh || !cur.cam) && !insideRef.current) { setStart(null); setMapKey(k => k + 1); }
     setPill(e.fresh);
     if (!cur.introSeen) { const t = setTimeout(() => setSheet('intro'), reduce ? 50 : 900); return () => clearTimeout(t); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,9 +106,6 @@ export default function Gokyuzu() {
   }, [reduce]);
 
   /* ---------- inside a cluster: all of its words, newest in the middle, older further out, loaded as you go ---------- */
-  const [inside, setInside] = useState<null | { k: string; list: Thought[]; done: boolean; loading: boolean; failed?: boolean }>(null);
-  const insideRef = useRef(inside);
-  useEffect(() => { insideRef.current = inside; }, [inside]);
   const loadMore = useCallback(async (k: string, before: number | null) => {
     setInside(s => (s && s.k === k ? { ...s, loading: true } : s));
     try {
@@ -234,6 +236,17 @@ export default function Gokyuzu() {
     const s = map.current?.screenOf(p.x, p.y); if (s) shoot(s.x, s.y);
   };
   const close = () => { leaveFrom(reading); setReading(null); setPick(false); };
+  // a tap beside the open card: if it lands on another star, that one opens straight away
+  const tapAt = (sx: number, sy: number) => {
+    let best: Placed | null = null, bd = 34;
+    for (const p of placed) {
+      if (p.h.id === reading) continue;
+      const s = map.current?.screenOf(p.x, p.y); if (!s) continue;
+      const d = Math.hypot(s.x - sx, s.y - sy); if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) { close(); return; }
+    leaveFrom(reading); setPick(false); setEnter('right'); openThought(best);
+  };
   const next = () => {
     const cur = reading ? placedOf(reading) : undefined; const cx = cur?.x ?? 0, cy = cur?.y ?? 0;
     let best: Placed | null = null, bd = Infinity;
@@ -401,7 +414,7 @@ export default function Gokyuzu() {
           glow={past ? 0 : glowOf(reader, app, items, now())} sealedMine={!!mineEntry && isSealed(mineEntry)}
           received={reader.mine ? receivedLights(mineEntry, now()) : []} notes={mineEntry ? receivedNotes(mineEntry, app, now()) : []}
           canNext={!reader.mine}
-          onClose={close} onNext={next} onLight={light} onTogglePick={() => { tick(); setPick(o => !o); }} onUnlight={unlight}
+          onClose={close} onTapAt={tapAt} onNext={next} onLight={light} onTogglePick={() => { tick(); setPick(o => !o); }} onUnlight={unlight}
           onEcho={() => { feel('pop'); const id = reader.id; setReading(null); setTimeout(() => router.push({ pathname: '/write/[id]', params: { id: 'new', mode: 'echo', h: id } }), reduce ? 0 : 300); }}
           onOpenTwin={() => { const t = twinOf(items, reader.id); if (t) router.push({ pathname: '/unsaid/[id]', params: { id: t.id } }); }}
           onReport={() => setSheet({ report: reader.id })}

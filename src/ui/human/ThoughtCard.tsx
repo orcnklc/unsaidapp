@@ -23,6 +23,8 @@ type Props = {
   notes: { id: string; t: string }[];
   canNext: boolean;
   onClose(): void;
+  /** a tap beside the card: on another star it opens that one, elsewhere it closes */
+  onTapAt?(x: number, y: number): void;
   onNext(): void;
   onLight(k: string): void;
   onTogglePick(): void;
@@ -66,7 +68,7 @@ export function ThoughtCard(p: Props) {
   return (
     <Portal>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        <Pressable accessibilityLabel="Kapat" onPress={p.onClose} style={StyleSheet.absoluteFill}>
+        <Pressable accessibilityLabel="Kapat" onPress={e => (p.onTapAt ? p.onTapAt(e.nativeEvent.pageX, e.nativeEvent.pageY) : p.onClose())} style={StyleSheet.absoluteFill}>
           <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
         </Pressable>
         <GestureDetector gesture={pan}>

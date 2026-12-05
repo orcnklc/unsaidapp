@@ -186,9 +186,8 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
         <View style={StyleSheet.absoluteFill} accessibilityLabel="Gökyüzü haritası. Sürükleyerek gez, iki parmakla yakınlaştır.">
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: 'left top' }, world]}>
             {all.map(([k]) => (!out ? <Nebula key={k} k={k} on={reg === k} /> : k === inside ? <InsideNebula key={k} c={REGION_C[k]} a={HUES[REGION_HUE[k]].a} k={k} /> : null))}
-            {!past && !out && <MineCluster dots={mine} z={z} onPress={onMine} />}
-            {!out && regions.map(r => <RegionLabel key={r.key} r={r} z={z} />)}
-            {inside && rings.map(r => <Ring key={r.label} c={REGION_C[inside]} r={r.r} label={r.label} z={z} />)}
+            {!past && !out && <MineCluster dots={mine} onPress={onMine} />}
+            {inside && rings.map(r => <RingLine key={r.label} c={REGION_C[inside]} r={r.r} />)}
             {placed.map(p => {
               const key = p.h.id + p.region, shown = out || p.h.mine || reading === p.h.id || (rank.get(key) ?? 0) < TIER_CAP[tier];
               return <Star key={key} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen}
@@ -197,6 +196,31 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
           </Animated.View>
         </View>
       </GestureDetector>
+      {/* words over the map are drawn at screen size, never scaled with it: scaled up they turn to pixels */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {!out && regions.map(r => <RegionLabel key={r.key} r={r} x={x} y={y} z={z} />)}
+        {!past && !out && (
+          <Pin wx={REGION_C[MINE].x} wy={REGION_C[MINE].y - 300} dy={-40} x={x} y={y} z={z}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Icon name="lock" size={12} color={C.ink2} />
+              <T style={{ fontSize: 13, fontWeight: '500', letterSpacing: 1.6, color: C.ink2 }}>SENİN EVRENİN</T>
+            </View>
+            <T style={{ fontSize: 10, letterSpacing: 1, color: C.ink3, marginTop: 2 }}>YALNIZCA SEN GÖRÜRSÜN</T>
+          </Pin>
+        )}
+        {inside && rings.map(r => (
+          <Pin key={r.label} wx={REGION_C[inside].x} wy={REGION_C[inside].y - r.r} dy={-18} x={x} y={y} z={z}>
+            <T style={{ fontSize: 10, letterSpacing: 1.6, color: 'rgba(255,255,255,0.32)' }}>{r.label}</T>
+          </Pin>
+        ))}
+        {placed.filter(p => p.h.mine).map(p => (
+          <Pin key={'b' + p.h.id + p.region} wx={p.x} wy={p.y + 29} dy={2} x={x} y={y} z={z}>
+            <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)', opacity: reading && reading !== p.h.id ? 0.45 : 1 }}>
+              <T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T>
+            </View>
+          </Pin>
+        ))}
+      </View>
       <RegionTitle region={reg} />
     </View>
   );
@@ -219,18 +243,23 @@ function Nebula({ k, on }: { k: string; on: boolean }) {
 }
 
 /** region names float above each region and stay readable at every zoom */
-function RegionLabel({ r, z }: { r: { key: string; label: string; empty: boolean; locked?: boolean }; z: SharedValue<number> }) {
+function RegionLabel({ r, x, y, z }: { r: { key: string; label: string; empty: boolean; locked?: boolean }; x: SharedValue<number>; y: SharedValue<number>; z: SharedValue<number> }) {
   const c = REGION_C[r.key];
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -150 }, { scale: Math.max(13, Math.min(64, 11 / z.get())) / 13 }] }));
   return (
     <>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - 360 - 10, width: 300, alignItems: 'center', transformOrigin: 'center' }, st]}>
+      <Pin wx={c.x} wy={c.y - 370} x={x} y={y} z={z}>
         <T style={{ fontSize: 13, fontWeight: '300', letterSpacing: 1.6, color: C.ink3 }}>{r.label.toLocaleUpperCase('tr-TR')}</T>
-      </Animated.View>
-      {r.locked && <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 14, top: c.y - 14, opacity: 0.45 }}><Icon name="lock" size={28} color={C.ink3} /></View>}
-      {r.empty && <View pointerEvents="none" style={{ position: 'absolute', left: c.x - 12, top: c.y - 12, opacity: 0.4 }}><Icon name="check" size={24} color={C.ink3} /></View>}
+      </Pin>
+      {r.locked && <Pin wx={c.x} wy={c.y} dy={-12} x={x} y={y} z={z}><View style={{ opacity: 0.45 }}><Icon name="lock" size={24} color={C.ink3} /></View></Pin>}
+      {r.empty && <Pin wx={c.x} wy={c.y} dy={-11} x={x} y={y} z={z}><View style={{ opacity: 0.4 }}><Icon name="check" size={22} color={C.ink3} /></View></Pin>}
     </>
   );
+}
+
+/** something pinned to a point of the map but drawn at screen size, so it stays sharp at every zoom */
+function Pin({ wx, wy, dy = 0, x, y, z, children }: { wx: number; wy: number; dy?: number; x: SharedValue<number>; y: SharedValue<number>; z: SharedValue<number>; children: React.ReactNode }) {
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() + wx * z.get() - 150 }, { translateY: y.get() + wy * z.get() + dy }] }));
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 300, alignItems: 'center' }, st]}>{children}</Animated.View>;
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
@@ -295,7 +324,6 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden }: { 
         {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 2, borderColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 12 }, rs]} />}
         {(reading || arrive) && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' }, ps]} />}
       </Animated.View>
-      {p.h.mine && <View style={{ position: 'absolute', top: Math.max(44, s) + 2, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)' }}><T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T></View>}
     </Pressable>
     </Animated.View>
   );
@@ -314,24 +342,15 @@ function InsideNebula({ c, a, k }: { c: { x: number; y: number }; a: string; k: 
   );
 }
 
-/** a faint ring inside a cluster: past it, the words are older than today, this week, this month */
-function Ring({ c, r, label, z }: { c: { x: number; y: number }; r: number; label: string; z: SharedValue<number> }) {
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -100 }, { scale: Math.max(10, Math.min(40, 10 / z.get())) / 10 }] }));
-  return (
-    <>
-      <View pointerEvents="none" style={{ position: 'absolute', left: c.x - r, top: c.y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.1)' }} />
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - r - 18, width: 200, alignItems: 'center', transformOrigin: 'center' }, st]}>
-        <T style={{ fontSize: 10, letterSpacing: 1.6, color: 'rgba(255,255,255,0.32)' }}>{label}</T>
-      </Animated.View>
-    </>
-  );
+/** a faint ring inside a cluster: past it, the words are older than today, this week, this month (its name is a Pin) */
+function RingLine({ c, r }: { c: { x: number; y: number }; r: number }) {
+  return <View pointerEvents="none" style={{ position: 'absolute', left: c.x - r, top: c.y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.1)' }} />;
 }
 
 /** your own universe as one cluster of the sky: a pearl per Unsaid inside a locked ring. Only drawn on your phone. */
-function MineCluster({ dots, z, onPress }: { dots: MineDot[]; z: SharedValue<number>; onPress(): void }) {
+function MineCluster({ dots, onPress }: { dots: MineDot[]; onPress(): void }) {
   const c = REGION_C[MINE], R = 300;
   const shown = dots.slice(0, 30);
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -150 }, { scale: Math.max(13, Math.min(64, 11 / z.get())) / 13 }] }));
   const hue = HUES[REGION_HUE[MINE]];
   return (
     <>
@@ -349,13 +368,6 @@ function MineCluster({ dots, z, onPress }: { dots: MineDot[]; z: SharedValue<num
         })}
         {!dots.length && <View pointerEvents="none" style={{ position: 'absolute', left: R - 14, top: R - 14, opacity: 0.5 }}><Icon name="pen" size={28} color={C.ink2} /></View>}
       </Pressable>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: c.x, top: c.y - R - 46, width: 300, alignItems: 'center', transformOrigin: 'center' }, st]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Icon name="lock" size={12} color={C.ink2} />
-          <T style={{ fontSize: 13, fontWeight: '500', letterSpacing: 1.6, color: C.ink2 }}>SENİN EVRENİN</T>
-        </View>
-        <T style={{ fontSize: 10, letterSpacing: 1, color: C.ink3, marginTop: 2 }}>YALNIZCA SEN GÖRÜRSÜN</T>
-      </Animated.View>
     </>
   );
 }
