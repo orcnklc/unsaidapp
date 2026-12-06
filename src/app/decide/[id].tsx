@@ -112,7 +112,13 @@ export default function Decide() {
   /** let go into the sky: after home, the sky opens on its star */
   const toSky = (e: Unsaid) => { ui.set({ skyTo: e.id }); setTimeout(() => router.navigate('/gokyuzu'), 30); };
   /** with "Gökyüzüne de bırak" on: an anonymous, redacted copy goes for review */
-  const withPub = (e: Unsaid) => (pub ? publish(e, textOfBlocks(blocksOf(e)), clock()) : e);
+  const withPub = (e: Unsaid) => {
+    if (!pub) return e;
+    const p = publish(e, textOfBlocks(blocksOf(e)), clock());
+    // written from a cluster of the sky (or picked there): it lands in that cluster, not in a guess
+    const th = dec?.theme;
+    return th && p.public ? { ...p, public: { ...p.public, theme: th } } : p;
+  };
 
   const [launch, setLaunch] = useState(false);
   const act = (a: Act) => {
@@ -214,7 +220,7 @@ export default function Decide() {
 
       <Fade show={!wait} style={{ position: 'absolute', left: 0, right: 0, bottom: 22 + insets.bottom, alignItems: 'center', gap: 4 }}>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: pub, disabled: !canPub }} aria-checked={pub} disabled={!canPub}
-          onPress={() => { void Haptics.selectionAsync().catch(() => {}); ui.set({ dec: { id, pub: !pub } }); }}
+          onPress={() => { void Haptics.selectionAsync().catch(() => {}); ui.set({ dec: { ...(dec?.id === id ? dec : {}), id, pub: !pub } }); }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 999, borderWidth: 1,
             backgroundColor: pub ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)', borderColor: pub ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.1)', opacity: canPub ? 1 : 0.45 }}>
           <Switch on={pub} small />

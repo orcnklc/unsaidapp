@@ -62,6 +62,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     void findCell(true).then(cell => { track(cell ? 'location_yes' : 'location_no'); if (cell) setApp(a => ({ ...a, settings: { ...a.settings, near: true, cell } })); }).catch(() => {});
   }, [ready, app.fresh, app.onboarded, app.locAsked, setApp]);
 
+  /* each launch: if Yakınımdakiler is on and the phone already allows it, the rough area follows you (no asking) */
+  const cellChecked = useRef(false);
+  useEffect(() => {
+    if (!LIVE || !ready || cellChecked.current || !app.settings.near) return;
+    cellChecked.current = true;
+    void findCell(false).then(cell => { if (cell) setApp(a => (a.settings.cell === cell ? a : { ...a, settings: { ...a.settings, cell } })); }).catch(() => {});
+  }, [ready, app.settings.near, setApp]);
+
   const refreshSky = useCallback(async () => {
     if (!LIVE) return;
     try {

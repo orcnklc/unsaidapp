@@ -46,7 +46,7 @@ export function TabBar({ state, navigateToTab, insets, dot }: BottomTabBarProps 
         {tab('sen')}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Yeni bir Unsaid yaz"
-        onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push(active === 'gokyuzu' ? { pathname: '/compose', params: { sky: '1' } } : '/compose'); }}
+        onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push(active === 'gokyuzu' ? { pathname: '/compose', params: { sky: '1', th: ui.get().skyHere ?? '' } } : '/compose'); }}
         style={({ pressed }) => [s.ring, { transform: [{ scale: pressed ? 0.88 : 1 }] }]}>
         <View style={s.fab}><Icon name="spark" size={22} color={C.onWhite} /></View>
       </Pressable>

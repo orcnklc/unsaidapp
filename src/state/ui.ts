@@ -8,7 +8,7 @@ export type UIState = {
   /** the daily prompt stays quiet for a while after a decision */
   quietUntil: number;
   /** the switch on the decision screen */
-  dec: { id: string; pub: boolean } | null;
+  dec: { id: string; pub: boolean; theme?: string } | null;
   /** you opened the lock (Face ID) since the app last came to the front */
   unlocked: boolean;
   /** Zaman yolculuğu: looking at a past month's sky */
@@ -19,8 +19,10 @@ export type UIState = {
   fromMine: boolean;
   /** you just dove into your cluster from the sky: your galaxy opens far and comes close */
   intoMine: boolean;
+  /** the cluster you are in or looking at in the sky: words written from there land there */
+  skyHere: string | null;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false, intoMine: false };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false, intoMine: false, skyHere: null };
 const subs = new Set<() => void>();
 
 export const ui = {

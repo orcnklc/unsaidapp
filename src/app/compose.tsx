@@ -10,7 +10,8 @@ import { useStore } from '../state/store';
 import { track } from '../net/usage';
 import { ui } from '../state/ui';
 import type { Block, Unsaid } from '../domain/types.ts';
-import { blocksEmpty, nonEmpty, todayPrompt, uid } from '../domain/rules.ts';
+import { blocksEmpty, nonEmpty, textOfBlocks, todayPrompt, uid } from '../domain/rules.ts';
+import { SKY_THEMES, THEME_LABEL, guessTheme } from '../domain/human.ts';
 import { useFeedback } from '../ui/feedback';
 import { useFX } from '../ui/fx';
 import { Icon } from '../ui/Icon';
@@ -31,7 +32,7 @@ const FS = 21, LH = 29;
  * where it goes is decided after Bitti.
  */
 export default function Compose() {
-  const { id: draftId, prompt, sky: skyP } = useLocalSearchParams<{ id?: string; prompt?: string; sky?: string }>();
+  const { id: draftId, prompt, sky: skyP, th: thP } = useLocalSearchParams<{ id?: string; prompt?: string; sky?: string; th?: string }>();
   // written from the sky: only words go there, so only words are offered, and the sky switch starts on
   const fromSky = skyP === '1' && !draftId;
   const { get, createDraft, update, remove, now } = useStore();
@@ -51,6 +52,9 @@ export default function Compose() {
   const editor = useRef<EditorRef>(null);
   const isNew = !existing;
   const empty = blocksEmpty(blocks);
+  // which cluster it lands in: the one you wrote from, else a guess from the words until you pick one
+  const [picked, setPicked] = useState<string | null>(() => ((SKY_THEMES as readonly string[]).includes(thP ?? '') ? thP! : null));
+  const corner = picked ?? guessTheme(textOfBlocks(blocks));
   const hint = fromSky ? 'Gökyüzüne ne bırakmak istersin?' : prompt || todayPrompt(now());
 
   /* ---------- saving as you write ---------- */
@@ -105,7 +109,7 @@ export default function Compose() {
     const u = persist(); if (!u) return;
     feel('whoosh');
     Keyboard.dismiss();
-    if (fromSky) ui.set({ dec: { id: u.id, pub: true } });
+    if (fromSky) ui.set({ dec: { id: u.id, pub: true, theme: corner } });
     const go = () => router.replace({ pathname: '/decide/[id]', params: { id: u.id, born: '1' } });
     if (reduce || !editor.current) { go(); return; }
     editor.current.measure(words => { fx.condenseStart(words, { fontSize: FS, lineHeight: LH, color: C.ink }); go(); }, H);
@@ -153,7 +157,23 @@ export default function Compose() {
               onEditDrawing={bid => { Keyboard.dismiss(); setDraw({ bid }); }} />
           </ScrollView>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)' }}>
+          {fromSky && (
+            <View style={{ paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', gap: 6 }}>
+              <T style={{ fontSize: 12, color: C.ink3, paddingHorizontal: 2 }}>Hangi kümeye düşsün?</T>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 6, paddingBottom: 2 }} accessibilityLabel="Küme">
+                {SKY_THEMES.map(k => {
+                  const on = corner === k;
+                  return (
+                    <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { void Haptics.selectionAsync().catch(() => {}); setPicked(k); }}
+                      style={{ minHeight: 32, paddingHorizontal: 13, borderRadius: 9, justifyContent: 'center', backgroundColor: on ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: on ? 'rgba(255,255,255,0.3)' : 'transparent' }}>
+                      <T style={{ fontSize: 13, fontWeight: on ? '600' : '500', color: on ? '#fff' : C.ink2 }}>{THEME_LABEL[k]}</T>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, borderTopWidth: fromSky ? 0 : 1, borderTopColor: 'rgba(255,255,255,0.07)' }}>
             {fromSky ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 4 }}>
                 <Icon name="globe" size={14} color={C.ink3} />

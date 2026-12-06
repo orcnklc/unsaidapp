@@ -31,7 +31,8 @@ export default function Public() {
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const [phase, setPhase] = useState<'idle' | 'gather' | 'launch'>('idle');
-  const [theme, setTheme] = useState<string | null>(null);
+  // from inside a cluster of the sky, that cluster comes chosen
+  const [theme, setTheme] = useState<string | null>(() => { const h = ui.get().skyHere; return h && (SKY_THEMES as readonly string[]).includes(h) ? h : null; });
   const mirror = useRef<WordMirrorRef>(null);
   const bubble = useRef<ComponentRef<typeof View>>(null);
   const [center, setCenter] = useState<{ x: number; y: number } | null>(null);

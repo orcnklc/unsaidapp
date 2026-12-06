@@ -151,6 +151,9 @@ export default function Gokyuzu() {
     return () => clearTimeout(t);
   }, [region, inside, past, app.regionHintSeen, nearOn, toast, setApp]);
 
+  // where you are in the sky, for the write button: words written here land here
+  useEffect(() => { ui.set({ skyHere: inside?.k ?? region ?? null }); }, [inside, region]);
+
   /* ---------- stable slots ---------- */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const filled = useMemo(() => fillSlots(H0, reading), [H0, reading, skyVersion]);
