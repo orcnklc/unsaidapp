@@ -183,9 +183,17 @@ export default function Gokyuzu() {
       return out;
     }
     for (const k of ['yeni', ...REGIONS.map(r => r[0])]) if (k !== NEAR || nearOn) (filled.H.slots[k] || []).forEach((id, i) => { const h = id ? thoughtById(id) : undefined; if (h) out.push({ h, ...slotPos(k, i), region: k }); });
+    // yours sit in the corner you chose, in its first empty places near the middle (past the others only when it is full)
+    const used: Record<string, number> = {};
+    const spot = (k: string) => {
+      const slots = filled.H.slots[k] || [];
+      let n = used[k] ?? 0, i = 0;
+      for (; i < SLOTS; i++) if (!slots[i] && n-- === 0) break;
+      used[k] = (used[k] ?? 0) + 1;
+      return i < SLOTS ? i : SLOTS + (used[k] - 1 - (SLOTS - slots.filter(Boolean).length));
+    };
     pool.filter(h => h.mine).forEach((h, i) => {
-      // yours sit in the corner you chose, just past the others there
-      if (h.th && REGION_C[h.th]) { out.push({ h, ...slotPos(h.th, SLOTS + i), region: h.th }); return; }
+      if (h.th && REGION_C[h.th]) { out.push({ h, ...slotPos(h.th, spot(h.th)), region: h.th }); return; }
       const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' });
     });
     return out;
