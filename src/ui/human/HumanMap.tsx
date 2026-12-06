@@ -64,10 +64,12 @@ type Props = {
   rings: { r: number; label: string }[];
   onEnter(k: string): void;
   onExit(): void;
+  /** your own stars stand out (bigger, a ring, "Senin"); off, they blend in with everyone's */
+  markMine: boolean;
 };
 
 /** v3's sky map: six regions around "Yeni gelenler", each a soft nebula with its anonymous stars. */
-export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion, mine, onMine, inside, rings, onEnter, onExit }, ref) {
+export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, regions, past, start, reading, arrived, glow, twin, read, onOpen, onCam, onRegion, mine, onMine, inside, rings, onEnter, onExit, markMine }, ref) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -191,7 +193,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
             {placed.map(p => {
               const key = p.h.id + p.region, shown = out || p.h.mine || reading === p.h.id || (rank.get(key) ?? 0) < TIER_CAP[tier];
               return <Star key={key} p={p} reading={reading === p.h.id} dim={!!reading && reading !== p.h.id} arrive={arrived.has(p.h.id)} glow={glow(p.h)} twin={twin(p.h)} faded={!!read?.(p.h)} onOpen={onOpen}
-                hidden={!shown} />;
+                hidden={!shown} mark={markMine} />;
             })}
           </Animated.View>
         </View>
@@ -213,7 +215,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
             <T style={{ fontSize: 10, letterSpacing: 1.6, color: 'rgba(255,255,255,0.32)' }}>{r.label}</T>
           </Pin>
         ))}
-        {placed.filter(p => p.h.mine).map(p => (
+        {markMine && placed.filter(p => p.h.mine).map(p => (
           <Pin key={'b' + p.h.id + p.region} wx={p.x} wy={p.y + 29} dy={2} x={x} y={y} z={z}>
             <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(18,18,27,0.78)', opacity: reading && reading !== p.h.id ? 0.45 : 1 }}>
               <T style={{ fontSize: 10.5, fontWeight: '700', color: C.ink2 }}>Senin</T>
@@ -263,9 +265,9 @@ function Pin({ wx, wy, dy = 0, x, y, z, children }: { wx: number; wy: number; dy
 }
 
 /** one anonymous Unsaid: a pearl of light, warmer the more it was understood */
-function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void; hidden: boolean }) {
+function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden, mark }: { p: Placed; reading: boolean; dim: boolean; arrive: boolean; glow: number; twin: boolean; faded: boolean; onOpen(p: Placed): void; hidden: boolean; mark: boolean }) {
   const reduce = useReducedMotion();
-  const hh = hash(p.h.id), s = p.h.mine ? 58 : 32 + (hh % 22);
+  const hh = hash(p.h.id), marked = !!p.h.mine && mark, s = marked ? 58 : 32 + (hh % 22);
   const bob = useSharedValue(0), a = useSharedValue(arrive && !reduce ? 0 : 1), g = useSharedValue(0), ring = useSharedValue(0), orb = useSharedValue(0), ping = useSharedValue(1), dm = useSharedValue(dim ? 1 : 0);
   useEffect(() => {
     if (reduce) return;
@@ -320,7 +322,7 @@ function Star({ p, reading, dim, arrive, glow, twin, faded, onOpen, hidden }: { 
           </Animated.View>
         )}
         <Pearl hue={thoughtHue(p.h.id)} size={s} still />
-        {p.h.mine && <View pointerEvents="none" style={{ position: 'absolute', width: s + 14, height: s + 14, borderRadius: s, borderWidth: 1.6, borderColor: C.ink2 }} />}
+        {marked && <View pointerEvents="none" style={{ position: 'absolute', width: s + 14, height: s + 14, borderRadius: s, borderWidth: 1.6, borderColor: C.ink2 }} />}
         {reading && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 2, borderColor: '#fff', shadowColor: '#C8BEFF', shadowOpacity: 0.9, shadowRadius: 12 }, rs]} />}
         {(reading || arrive) && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: s + 24, height: s + 24, borderRadius: s, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' }, ps]} />}
       </Animated.View>

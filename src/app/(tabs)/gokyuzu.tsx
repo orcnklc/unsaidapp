@@ -337,7 +337,7 @@ export default function Gokyuzu() {
       <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
         glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)} read={h => LIVE && !past && !h.mine && h.id !== reading && app.human.seen.includes(h.id)}
         onOpen={openThought} onCam={c => { if (insideRef.current) { onCamInside(c); return; } if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion}
-        mine={mineDots} onMine={toMine} inside={inside?.k ?? null} rings={rings} onEnter={enterCluster} onExit={exit} />
+        mine={mineDots} onMine={toMine} inside={inside?.k ?? null} rings={rings} onEnter={enterCluster} onExit={exit} markMine={app.settings.markMine === true} />
       {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
 
       {/* top: title, three doors, the regions */}
@@ -370,6 +370,8 @@ export default function Gokyuzu() {
           ) : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {!LIVE && <IconBtn name="history" label="Zaman yolculuğu" onPress={() => router.push('/travel')} />}
+              <IconBtn name={app.settings.markMine ? 'eye' : 'eyeoff'} label={app.settings.markMine ? 'Kendi yıldızlarımı gizle' : 'Kendi yıldızlarımı göster'}
+                onPress={() => { tick(); const on = !app.settings.markMine; setApp(a => ({ ...a, settings: { ...a.settings, markMine: on } })); toast(on ? 'Kendi yıldızların işaretli.' : 'Kendi yıldızların diğerlerine karıştı.'); }} />
               <IconBtn name="sun" label="İzlerin" onPress={() => router.push('/felt')} />
               <IconBtn name="shield" label="Gökyüzü nasıl çalışır" onPress={() => setSheet('intro')} />
             </View>

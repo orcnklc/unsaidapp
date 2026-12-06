@@ -115,6 +115,8 @@ export interface Unsaid {
 
 export interface Settings {
   photoPreviews: boolean;
+  /** Gökyüzü: your own stars marked (bigger, ringed, "Senin"); off by default so the sky stays everyone's */
+  markMine?: boolean;
   sound: boolean;
   lock: boolean;
   notes: boolean;
