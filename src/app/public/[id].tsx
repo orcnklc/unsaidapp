@@ -55,7 +55,7 @@ export default function Public() {
     // then straight to the sky, where its star lands
     const done = () => {
       const p = publish(u, txt, now()); update({ ...p, public: p.public && { ...p.public, theme: corner } });
-      ui.set({ skyTo: u.id }); router.dismissTo('/'); setTimeout(() => router.navigate('/gokyuzu'), 30);
+      ui.set({ skyTo: u.id, letGo: u.id }); router.dismissTo('/'); setTimeout(() => router.navigate('/gokyuzu'), 30);
       hud('globe', 'Gökyüzüne bırakıldı');
     };
     if (reduce || !bubble.current || !mirror.current) { done(); return; }

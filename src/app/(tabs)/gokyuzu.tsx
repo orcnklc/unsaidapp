@@ -36,7 +36,7 @@ export default function Gokyuzu() {
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
-  const { past, skyTo } = useUI();
+  const { past, skyTo, letGo } = useUI();
   const map = useRef<MapRef>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [enter, setEnter] = useState<'up' | 'right'>('up');
@@ -50,6 +50,9 @@ export default function Gokyuzu() {
   const [streaks, setStreaks] = useState<{ k: number; x: number; y: number }[]>([]);
   const [start, setStart] = useState<HCam | null>(app.human.cam);
   const [mapKey, setMapKey] = useState(0);
+  // your own stars: shown (and marked) or not shown at all on your screen; the one you just let go always shows
+  const showMine = app.settings.markMine === true;
+  const seeMine = (h: { mine?: boolean; eid?: string }) => !h.mine || showMine || (!!letGo && h.eid === letGo);
   // inside a cluster (Aile, Yeni…): all of its words; null out in the sky
   const [inside, setInside] = useState<null | { k: string; list: Thought[]; done: boolean; loading: boolean; failed?: boolean }>(null);
   const insideRef = useRef(inside);
@@ -176,7 +179,7 @@ export default function Gokyuzu() {
     }
     if (inside) {
       // yours of this corner sit among the others by the time they went up
-      const own = pool.filter(h => h.mine && (inside.k === 'yeni' || h.th === inside.k)).map(h => ({ ...h, at: items.find(e => e.id === h.eid)?.public?.publishedAt ?? items.find(e => e.id === h.eid)?.public?.at }));
+      const own = pool.filter(h => h.mine && seeMine(h) && (inside.k === 'yeni' || h.th === inside.k)).map(h => ({ ...h, at: items.find(e => e.id === h.eid)?.public?.publishedAt ?? items.find(e => e.id === h.eid)?.public?.at }));
       const hidden = new Set(app.human.hidden);
       const all = [...inside.list.filter(h => !hidden.has(h.id)), ...own].sort((x, y) => (y.at ?? 0) - (x.at ?? 0));
       all.forEach((h, i) => out.push({ h, ...insidePos(inside.k, i), region: inside.k }));
@@ -192,13 +195,13 @@ export default function Gokyuzu() {
       used[k] = (used[k] ?? 0) + 1;
       return i < SLOTS ? i : SLOTS + (used[k] - 1 - (SLOTS - slots.filter(Boolean).length));
     };
-    pool.filter(h => h.mine).forEach((h, i) => {
+    pool.filter(h => h.mine && seeMine(h)).forEach((h, i) => {
       if (h.th && REGION_C[h.th]) { out.push({ h, ...slotPos(h.th, spot(h.th)), region: h.th }); return; }
       const a = ((30 + i * 70) * Math.PI) / 180; out.push({ h, x: Math.round(Math.cos(a) * 360), y: Math.round(Math.sin(a) * 360), region: 'mine' });
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion, inside, items, app.human.hidden]);
+  }, [past, pastRead, reading, filled.H.slots, pool, nearOn, skyVersion, inside, items, app.human.hidden, showMine, letGo]);
   const rings = useMemo(() => (inside ? timeRings(placed.map(p => p.h.at), now()) : []), [inside, placed, now]);
   const regions = useMemo(() => [['yeni', past ? past.label : 'Yeni'] as [string, string], ...REGIONS].map(([key, label]) => ({
     key, label, empty: !past && !(filled.H.slots[key] || []).some(Boolean) && (key !== NEAR || nearOn), locked: key === NEAR && !nearOn,
@@ -337,7 +340,7 @@ export default function Gokyuzu() {
       <HumanMap key={`${mapKey}-${past?.key ?? 'now'}`} ref={map} placed={placed} regions={regions} past={!!past} start={past ? null : start} reading={reading} arrived={arrivedAll}
         glow={h => (past ? 0 : glowOf(h, app, items, now()))} twin={h => !!twinOf(items, h.id)} read={h => LIVE && !past && !h.mine && h.id !== reading && app.human.seen.includes(h.id)}
         onOpen={openThought} onCam={c => { if (insideRef.current) { onCamInside(c); return; } if (!past) setApp(a => ({ ...a, human: { ...a.human, cam: c } })); }} onRegion={setRegion}
-        mine={mineDots} onMine={toMine} inside={inside?.k ?? null} rings={rings} onEnter={enterCluster} onExit={exit} markMine={app.settings.markMine === true} />
+        mine={mineDots} onMine={toMine} inside={inside?.k ?? null} rings={rings} onEnter={enterCluster} onExit={exit} markMine={showMine} />
       {streaks.map(s => <Streak key={s.k} x={s.x} y={s.y} onDone={() => setStreaks(l => l.filter(z => z.k !== s.k))} />)}
 
       {/* top: title, three doors, the regions */}
@@ -370,8 +373,12 @@ export default function Gokyuzu() {
           ) : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {!LIVE && <IconBtn name="history" label="Zaman yolculuğu" onPress={() => router.push('/travel')} />}
-              <IconBtn name={app.settings.markMine ? 'eye' : 'eyeoff'} label={app.settings.markMine ? 'Kendi yıldızlarımı gizle' : 'Kendi yıldızlarımı göster'}
-                onPress={() => { tick(); const on = !app.settings.markMine; setApp(a => ({ ...a, settings: { ...a.settings, markMine: on } })); toast(on ? 'Kendi yıldızların işaretli.' : 'Kendi yıldızların diğerlerine karıştı.'); }} />
+              <IconBtn name={showMine ? 'eye' : 'eyeoff'} label={showMine ? 'Kendi yıldızlarımı gösterme' : 'Kendi yıldızlarımı göster'}
+                onPress={() => {
+                  tick(); const on = !showMine; ui.set({ letGo: null });
+                  setApp(a => ({ ...a, settings: { ...a.settings, markMine: on } }));
+                  toast(on ? 'Kendi yıldızların gökyüzünde görünüyor.' : 'Kendi yıldızların senin ekranında gizlendi. Başkaları görmeye devam ediyor.');
+                }} />
               <IconBtn name="sun" label="İzlerin" onPress={() => router.push('/felt')} />
               <IconBtn name="shield" label="Gökyüzü nasıl çalışır" onPress={() => setSheet('intro')} />
             </View>

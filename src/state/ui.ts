@@ -15,6 +15,8 @@ export type UIState = {
   past: { key: string; label: string } | null;
   /** an Unsaid you just let go: the sky opens on its star */
   skyTo: string | null;
+  /** the last one you let go: its star shows even while your own stars are hidden */
+  letGo: string | null;
   /** you just stepped out of your own universe: the sky opens close on its cluster and pulls back */
   fromMine: boolean;
   /** you just dove into your cluster from the sky: your galaxy opens far and comes close */
@@ -22,7 +24,7 @@ export type UIState = {
   /** the cluster you are in or looking at in the sky: words written from there land there */
   skyHere: string | null;
 };
-let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, fromMine: false, intoMine: false, skyHere: null };
+let state: UIState = { settleId: null, quietUntil: 0, dec: null, unlocked: false, past: null, skyTo: null, letGo: null, fromMine: false, intoMine: false, skyHere: null };
 const subs = new Set<() => void>();
 
 export const ui = {

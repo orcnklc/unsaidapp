@@ -110,7 +110,7 @@ export default function Decide() {
   }, [setApp, W, H, clock]);
 
   /** let go into the sky: after home, the sky opens on its star */
-  const toSky = (e: Unsaid) => { ui.set({ skyTo: e.id }); setTimeout(() => router.navigate('/gokyuzu'), 30); };
+  const toSky = (e: Unsaid) => { ui.set({ skyTo: e.id, letGo: e.id }); setTimeout(() => router.navigate('/gokyuzu'), 30); };
   /** with "Gökyüzüne de bırak" on: an anonymous, redacted copy goes for review */
   const withPub = (e: Unsaid) => {
     if (!pub) return e;
