@@ -31,7 +31,11 @@ export type MapRef = {
   dive(k: string): void;
   /** once inside a cluster: pull back a little so it opens around you */
   open(k: string): void;
+  /** going in or out of a cluster as one move: the view flies on and fades, swaps (mid), then settles and comes back */
+  warp(k: string, dir: 'in' | 'out', mid: () => void): void;
 };
+/** inside a cluster there is more to look at closely, so you can go deeper */
+const INSIDE_ZMAX = 4;
 /** what your own cluster shows: one small pearl per Unsaid, nothing else */
 export type MineDot = { id: string; hue: number; sealed: boolean; draft: boolean };
 
@@ -79,6 +83,10 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
   const focusCam = useCallback((x: number, y: number, z: number): HCam => ({ z, x: W / 2 - x * z, y: HT + (H - HT - HB) / 2 - y * z }), [W, H, HT]);
   const init = start ?? focusCam(0, 0, regionZ());
   const x = useSharedValue(init.x), y = useSharedValue(init.y), z = useSharedValue(init.z);
+  const veil = useSharedValue(1);
+  const zmax = inside ? INSIDE_ZMAX : HZMAX;
+  const warpT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (warpT.current) clearTimeout(warpT.current); }, []);
 
   const save = useCallback(() => onCam({ x: x.get(), y: y.get(), z: z.get() }), [onCam, x, y, z]);
   const animateTo = useCallback((c: HCam) => {
@@ -89,7 +97,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
     fly: r => { const c = REGION_C[r]; if (c) animateTo(focusCam(c.x, c.y, regionZ())); },
     zoom: d => {
       if (d === 'fit') { animateTo(focusCam(0, 0, Math.min(1, Math.max(HZMIN, Math.min(W, H - HT - HB) / 3100)))); return; }
-      const f = d === 'in' ? 1.4 : 1 / 1.4, cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * f)), px = W / 2, py = H / 2;
+      const f = d === 'in' ? 1.4 : 1 / 1.4, cz = z.get(), nz = Math.min(zmax, Math.max(HZMIN, cz * f)), px = W / 2, py = H / 2;
       const wx = (px - x.get()) / cz, wy = (py - y.get()) / cz; animateTo({ z: nz, x: px - wx * nz, y: py - wy * nz });
     },
     // the read star lands in the middle of the open sky between the header and the card
@@ -107,7 +115,31 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
       const to = focusCam(c.x, c.y, 0.7), t = { duration: reduce ? 0 : 900, easing: CAM };
       x.set(withTiming(to.x, t)); y.set(withTiming(to.y, t)); z.set(withTiming(to.z, t)); onCam(to);
     },
-  }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z, reduce, onCam]);
+    warp: (k, dir, mid) => {
+      const c = REGION_C[k]; if (!c) { mid(); return; }
+      if (warpT.current) clearTimeout(warpT.current);
+      const cz = z.get();
+      // the far end of the move: going in, on through the cluster; going out, further back from where you are
+      const go: HCam = dir === 'in'
+        ? focusCam(c.x, c.y, Math.min(zmax, Math.max(cz * 1.7, 2.2)))
+        : (() => { const nz = Math.max(HZMIN, cz * 0.6), wx = (W / 2 - x.get()) / cz, wy = (H / 2 - y.get()) / cz; return { z: nz, x: W / 2 - wx * nz, y: H / 2 - wy * nz }; })();
+      const land = dir === 'in' ? focusCam(c.x, c.y, 0.7) : focusCam(c.x, c.y, Math.max(HZMIN, Math.min(regionZ() * 0.8, go.z)));
+      if (reduce) { mid(); x.set(land.x); y.set(land.y); z.set(land.z); onCam(land); return; }
+      const t1 = { duration: 480, easing: Easing.in(Easing.cubic) };
+      x.set(withTiming(go.x, t1)); y.set(withTiming(go.y, t1)); z.set(withTiming(go.z, t1));
+      veil.set(withTiming(0, { duration: 420, easing: Easing.in(Easing.quad) }));
+      warpT.current = setTimeout(() => {
+        mid();
+        // one frame for the new stars to be laid out, then settle and come back into view
+        requestAnimationFrame(() => {
+          const t2 = { duration: 1050, easing: CAM };
+          x.set(withTiming(land.x, t2)); y.set(withTiming(land.y, t2)); z.set(withTiming(land.z, t2));
+          veil.set(withDelay(60, withTiming(1, { duration: 700, easing: EASE })));
+          onCam(land);
+        });
+      }, 480);
+    },
+  }), [animateTo, focusCam, regionZ, W, H, HT, x, y, z, veil, zmax, reduce, onCam]);
 
   /* deep dive: the closer you look, the more there is */
   const [tier, setTier] = useState(() => tierOf(init.z));
@@ -157,7 +189,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
     onUpdate: e => {
       'worklet';
       const sc = e.scaleChange > 0 ? e.scaleChange : 1;
-      const cz = z.get(), nz = Math.min(HZMAX, Math.max(HZMIN, cz * sc)), f = nz / cz;
+      const cz = z.get(), nz = Math.min(zmax, Math.max(HZMIN, cz * sc)), f = nz / cz;
       x.set(e.focalX - (e.focalX - x.get()) * f); y.set(e.focalY - (e.focalY - y.get()) * f); z.set(nz);
     },
     onDeactivate: () => {
@@ -177,7 +209,8 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
     },
   });
   const gesture = useSimultaneousGestures(pan, pinch);
-  const world = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: z.get() }] }));
+  const world = useAnimatedStyle(() => ({ opacity: veil.get(), transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: z.get() }] }));
+  const veiled = useAnimatedStyle(() => ({ opacity: veil.get() }));
 
   const all = useMemo(() => [['yeni', ''], ...REGIONS], []);
   const out = !!inside;
@@ -199,7 +232,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
         </View>
       </GestureDetector>
       {/* words over the map are drawn at screen size, never scaled with it: scaled up they turn to pixels */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veiled]}>
         {!out && regions.map(r => <RegionLabel key={r.key} r={r} x={x} y={y} z={z} />)}
         {!past && !out && (
           <Pin wx={REGION_C[MINE].x} wy={REGION_C[MINE].y - 300} dy={-40} x={x} y={y} z={z}>
@@ -222,7 +255,7 @@ export const HumanMap = forwardRef<MapRef, Props>(function HumanMap({ placed, re
             </View>
           </Pin>
         ))}
-      </View>
+      </Animated.View>
       <RegionTitle region={reg} />
     </View>
   );

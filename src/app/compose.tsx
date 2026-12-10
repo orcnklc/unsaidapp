@@ -132,7 +132,7 @@ export default function Compose() {
       </Animated.View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
         <Animated.View accessibilityViewIsModal accessibilityLabel="Yeni bir Unsaid"
-          style={[{ maxHeight: H - 70 - insets.top, backgroundColor: 'rgba(17,16,26,0.97)', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.1)', paddingTop: 4, paddingHorizontal: 16, paddingBottom: 10 + insets.bottom, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: -24 } }, sheet]}>
+          style={[{ maxHeight: H - 70 - insets.top, flexShrink: 1, backgroundColor: 'rgba(17,16,26,0.97)', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.1)', paddingTop: 4, paddingHorizontal: 16, paddingBottom: 10 + insets.bottom, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: -24 } }, sheet]}>
           <GestureDetector gesture={drag}>
             <View>
               <View style={{ alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 6, marginBottom: 2 }} />

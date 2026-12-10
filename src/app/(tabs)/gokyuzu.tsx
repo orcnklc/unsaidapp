@@ -126,19 +126,18 @@ export default function Gokyuzu() {
     if (past || insideRef.current) return;
     track('cluster_open');
     feel('whoosh'); setReading(null); setPick(false);
-    map.current?.dive(k);
-    setTimeout(() => {
+    const go = () => {
       // the demo sky has no server: its samples of that corner are the whole cluster
       const demo = LIVE ? [] : humanPool(app, items).filter(h => !h.mine && (k === 'yeni' || h.th === k));
       setInside({ k, list: demo, done: !LIVE, loading: LIVE });
-      map.current?.open(k);
       if (LIVE) void loadMore(k, null);
-    }, reduce ? 0 : 450);
-  }, [past, reduce, loadMore, app, items]);
+    };
+    if (map.current) map.current.warp(k, 'in', go); else go();
+  }, [past, loadMore, app, items]);
   const exit = useCallback(() => {
     const s = insideRef.current; if (!s) return;
-    feel('whoosh'); setReading(null); setPick(false); setInside(null);
-    setTimeout(() => map.current?.fly(s.k), 30);
+    feel('whoosh'); setReading(null); setPick(false);
+    if (map.current) map.current.warp(s.k, 'out', () => setInside(null)); else setInside(null);
   }, []);
   // further out than what has come so far: the next, older page
   const onCamInside = useCallback((c: HCam) => {
@@ -423,10 +422,10 @@ export default function Gokyuzu() {
         </View>
       )}
       <View pointerEvents={reader ? 'none' : 'box-none'} style={{ opacity: reader ? 0 : 1, position: 'absolute', left: 16, right: 16, bottom: 90 + Math.max(0, insets.bottom - 14), flexDirection: 'row', gap: 10, zIndex: 6 }}>
-        <Btn title="Rastgele aç" icon="echo" onPress={random} style={{ flex: 1, paddingHorizontal: 12 }} />
+        <Btn title="Rastgele aç" icon="echo" onPress={random} style={{ flex: 1, height: 50, paddingHorizontal: 12, borderWidth: 1, borderColor: 'transparent' }} />
         {past
-          ? <Btn title="Başka zaman" icon="history" kind="secondary" onPress={() => router.push('/travel')} style={{ flex: 1, paddingHorizontal: 12, backgroundColor: 'rgba(16,16,24,0.85)' }} />
-          : <Btn title="Gökyüzüne bırak" icon="up" kind="secondary" onPress={() => setSheet('release')} style={{ flex: 1, paddingHorizontal: 12, backgroundColor: 'rgba(16,16,24,0.85)' }} />}
+          ? <Btn title="Başka zaman" icon="history" kind="secondary" onPress={() => router.push('/travel')} style={{ flex: 1, height: 50, paddingHorizontal: 12, borderWidth: 1, borderColor: C.hair, backgroundColor: 'rgba(16,16,24,0.85)' }} />
+          : <Btn title="Gökyüzüne bırak" icon="up" kind="secondary" onPress={() => setSheet('release')} style={{ flex: 1, height: 50, paddingHorizontal: 12, borderWidth: 1, borderColor: C.hair, backgroundColor: 'rgba(16,16,24,0.85)' }} />}
       </View>
 
       {reader && (
@@ -485,6 +484,11 @@ export default function Gokyuzu() {
           <SheetHead title="Hangisini bırakacaksın?" sub="Yalnızca yazısı gider. En yenisi üstte." onClose={() => setSheet(null)} />
           {releasable.length ? (
             <View style={{ gap: 8 }}>
+              <Pressable accessibilityRole="button" onPress={() => { tick(); setSheet(null); setTimeout(() => router.push({ pathname: '/compose', params: { sky: '1', th: ui.get().skyHere ?? '' } }), 200); }}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.hair, backgroundColor: pressed ? C.fill1 : 'transparent' })}>
+                <Icon name="pen" size={16} color={C.ink2} />
+                <T style={{ fontSize: 16, fontWeight: '500', color: C.ink2 }}>Yeni bir şey yaz</T>
+              </Pressable>
               {releasable.map(e => (
                 <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={entryLabel(e)} onPress={() => { tick(); setSheet(null); router.push({ pathname: '/public/[id]', params: { id: e.id } }); }}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: pressed ? C.fill2 : C.fill1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
@@ -496,7 +500,12 @@ export default function Gokyuzu() {
                 </Pressable>
               ))}
             </View>
-          ) : <T style={{ color: C.ink2, paddingVertical: 12 }}>Bırakılabilecek gizli bir Unsaid yok. Önce bir şey yaz ve gizli tut.</T>}
+          ) : (
+            <View style={{ gap: 14, paddingTop: 4 }}>
+              <T style={{ color: C.ink2, fontSize: 15, lineHeight: 21 }}>Bırakılacak bir Unsaid’in yok. Şimdi yaz, bulunduğun kümeye düşsün.</T>
+              <Btn title="Yeni bir şey yaz" icon="pen" onPress={() => { setSheet(null); setTimeout(() => router.push({ pathname: '/compose', params: { sky: '1', th: ui.get().skyHere ?? '' } }), 200); }} />
+            </View>
+          )}
         </Sheet>
       )}
       {sheet && typeof sheet === 'object' && (

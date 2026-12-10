@@ -24,12 +24,13 @@ export function BlocksView({ blocks, textSize = 29, textLine = 35.4 }: { blocks:
   );
 }
 
-export function Photo({ id, aspect }: { id: string; aspect?: number }) {
+/** maxH: while writing, a photo stays a preview so the words and the buttons keep their place */
+export function Photo({ id, aspect, maxH }: { id: string; aspect?: number; maxH?: number }) {
   const uri = uriOf(id);
   if (!uri) return <Broken />;
   return (
     <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.03)' }}>
-      <Image source={{ uri }} accessibilityLabel="Fotoğraf" style={{ width: '100%', aspectRatio: aspect || 1.33 }} contentFit="cover" />
+      <Image source={{ uri }} accessibilityLabel="Fotoğraf" style={maxH ? { width: '100%', aspectRatio: Math.max(aspect || 1.33, 1.6), maxHeight: maxH } : { width: '100%', aspectRatio: aspect || 1.33 }} contentFit="cover" />
     </View>
   );
 }

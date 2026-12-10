@@ -73,7 +73,7 @@ export const BlockEditor = forwardRef<EditorRef, Props>(function BlockEditor({ b
         }
         return (
           <Animated.View key={b.id} entering={ZoomIn.duration(500).easing(SPRING)} style={{ marginVertical: 10 }}>
-            {b.type === 'photo' && <Photo id={b.assetId!} aspect={b.aspect} />}
+            {b.type === 'photo' && <Photo id={b.assetId!} aspect={b.aspect} maxH={200} />}
             {b.type === 'voice' && <VoicePlayer assetId={b.assetId!} duration={b.duration} padRight={56} />}
             {b.type === 'drawing' && w > 0 && <DrawingView strokes={b.strokes ?? []} aspect={b.aspect} width={w} />}
             {b.type === 'drawing' && (

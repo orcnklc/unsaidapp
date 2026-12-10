@@ -25,7 +25,7 @@ export function Btn({ title, kind = 'primary', icon, iconRight, onPress, disable
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={e => { tick(); onPress?.(e); }}
       style={({ pressed }) => [{ minHeight: 50, paddingHorizontal: 20, borderRadius: R.btn, backgroundColor: bg, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.32 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       {icon && <Icon name={icon} size={18} color={fg} />}
-      <T style={{ color: fg, fontSize: 15, fontWeight: '600' }}>{title}</T>
+      <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }}>{title}</T>
       {iconRight && <Icon name={iconRight} size={18} color={fg} />}
     </Pressable>
   );

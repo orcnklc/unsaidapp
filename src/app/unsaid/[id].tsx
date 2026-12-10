@@ -22,7 +22,7 @@ import { EASE, SPRING } from '../../ui/motion';
 import { feel } from '../../ui/feel';
 import { Pearl } from '../../ui/Pearl';
 import { BlocksView } from '../../ui/media/Blocks';
-import { LIGHT_LABEL, findThought, receivedLights, receivedNotes } from '../../domain/human.ts';
+import { LIGHT_LABEL, REGION_NAME, THEME_LABEL, findThought, receivedLights, receivedNotes } from '../../domain/human.ts';
 import { LIVE } from '../../config';
 import { LightChip, NoteRow } from '../../ui/human/ThoughtCard';
 import { Sheet, SheetHead } from '../../ui/Sheet';
@@ -33,7 +33,7 @@ import { useNoGalaxy } from '../../ui/sky/SkyContext';
 import { C } from '../../ui/theme';
 
 const PUB_LABEL = { pending: 'İncelemede', published: 'Yayında', rejected: 'Reddedildi', withdrawn: 'Geri çekildi' } as const;
-type SheetName = null | 'menu' | 'seal' | 'remind' | 'del' | { reflDel: string };
+type SheetName = null | 'menu' | 'seal' | 'remind' | 'del' | 'withdraw' | { reflDel: string };
 
 /** One Unsaid: what you wrote, its versions and notes on a timeline, and what you can do with it. */
 export default function Detail() {
@@ -101,12 +101,16 @@ export default function Detail() {
   const cur = curVersion(u);
   const v = draft ? null : u.versions.find(x => x.seq === (ver ?? cur.seq)) ?? cur;
   const blocks = draft ? (u.draft ?? []) : v!.blocks;
+  const inSky = !!u.public && ['pending', 'published'].includes(u.public.state);
+  const toStar = () => { tick(); ui.set({ skyTo: u.id, letGo: u.id }); router.dismissTo('/'); setTimeout(() => router.navigate('/gokyuzu'), 30); };
 
   const top = (
     <View style={{ minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <IconBtn name="back" label="Geri" onPress={() => router.back()} />
       <View style={{ flex: 1, alignItems: 'center' }}>
-        {sealed ? <Chip tone="lav" icon="lock" label="Mühürlü" /> : draft ? <Chip tone="dashed" icon="edit" label="Taslak" /> : <Chip icon="lock" label="Gizli · yalnızca sen" />}
+        {sealed ? <Chip tone="lav" icon="lock" label="Mühürlü" /> : draft ? <Chip tone="dashed" icon="edit" label="Taslak" />
+          : inSky ? <Chip tone={u.public!.state === 'published' ? 'sage' : 'sand'} icon="globe" label={u.public!.state === 'published' ? 'Gökyüzünde · isimsiz' : 'Gökyüzüne gidiyor'} />
+          : <Chip icon="lock" label="Gizli · yalnızca sen" />}
       </View>
       <IconBtn name="more" label="Diğer işlemler" onPress={() => setSheet('menu')} />
     </View>
@@ -135,7 +139,7 @@ export default function Detail() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
                 <Pearl hue={u.hue} size={54} draft={draft} still />
                 <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-                  <Eyebrow>{draft ? `SON DÜZENLEME · ${up(fmtD(u.updatedAt))}` : `${up(fmtD(v!.createdAt))} · ${v!.seq === 1 ? 'ORİJİNAL' : 'SÜRÜM ' + v!.seq}`}</Eyebrow>
+                  <Eyebrow>{draft ? `SON DÜZENLEME · ${up(fmtD(u.updatedAt))}` : u.versions.length > 1 ? `${up(fmtD(v!.createdAt))} · ${v!.seq === 1 ? 'ORİJİNAL' : 'SÜRÜM ' + v!.seq}` : up(fmtLong(v!.createdAt))}</Eyebrow>
                   {!draft && u.versions.length > 1 && (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel="Sürümler">
                       {u.versions.map(x => {
@@ -161,7 +165,7 @@ export default function Detail() {
               </Reveal>
               <StatusCards u={u} now={now} lights={receivedLights(u, now)} notes={receivedNotes(u, app, now)} echoText={u.echoOf ? findThought(u.echoOf, app, items)?.t : undefined}
                 onHideNote={nid => { setApp(a => ({ ...a, hiddenNotes: [...a.hiddenNotes, nid] })); toast('Gizlendi.'); }} onRemCancel={() => { update(cancelReminder(u, clock())); toast('Hatırlatma kaldırıldı.'); }}
-                onPub={s => { update(setPublicState(u, s, clock())); }} />
+                onPub={s => { if (s === 'withdrawn') setSheet('withdraw'); else update(setPublicState(u, s, clock())); }} onStar={toStar} />
               {!draft && <Timeline u={u} onAdd={() => router.push({ pathname: '/reflect/[id]', params: { id: u.id } })} onDel={r => setSheet({ reflDel: r })} />}
             </ScrollView>
             <View style={{ flexDirection: 'row', gap: 4, marginHorizontal: 12, marginBottom: 10 + insets.bottom, padding: 4, borderRadius: 20, backgroundColor: 'rgba(16,16,24,0.78)', borderWidth: 1, borderColor: C.hair }}>
@@ -177,7 +181,7 @@ export default function Detail() {
                   <Act icon="edit" label="Düzenle" onPress={edit} />
                   <Act icon="lock" label="Mühürle" onPress={() => setSheet('seal')} />
                   <Act icon="send" label="Gönder" onPress={() => router.push({ pathname: '/share/[id]', params: { id: u.id } })} />
-                  <Act icon="globe" label={u.public && ['pending', 'published'].includes(u.public.state) ? 'Gökyüzünde' : 'Gökyüzü'} onPress={() => (u.public && ['pending', 'published'].includes(u.public.state) ? router.push({ pathname: '/felt', params: { tab: 'in' } }) : router.push({ pathname: '/public/[id]', params: { id: u.id } }))} />
+                  {!inSky && <Act icon="globe" label="Gökyüzüne bırak" onPress={() => router.push({ pathname: '/public/[id]', params: { id: u.id } })} />}
                 </>
               )}
             </View>
@@ -212,6 +216,16 @@ export default function Detail() {
             enter.set(withTiming(0, { duration: reduce ? 0 : 700 }));
             setTimeout(() => { remove(u.id); router.back(); toast('Unutuldu.', { label: 'Geri al', onPress: () => { if (restore(u.id)) { track('delete_undone'); hud('check', 'Geri geldi'); } } }); }, reduce ? 0 : 700);
           }} />
+        )}
+        {sheet === 'withdraw' && (
+          <Sheet onClose={() => setSheet(null)} label="Geri çek">
+            <SheetHead title="Gökyüzünden geri çekilsin mi?" onClose={() => setSheet(null)} />
+            <T style={{ color: C.ink2, fontSize: 15, lineHeight: 21 }}>Yıldızın gökyüzünden kalkar, artık kimse okuyamaz. Yazdığın sende kalır.</T>
+            <View style={{ gap: 10, marginTop: 14 }}>
+              <Btn title="Geri çek" kind="danger" onPress={() => { update(setPublicState(u, 'withdrawn', clock())); setSheet(null); hud('check', 'Geri çekildi'); }} />
+              <Btn title="Vazgeç" kind="secondary" onPress={() => setSheet(null)} />
+            </View>
+          </Sheet>
         )}
         {sheet && typeof sheet === 'object' && (
           <Sheet onClose={() => setSheet(null)} label="Notu sil">
@@ -252,7 +266,7 @@ function H3({ icon, children }: { icon: IconName; children: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={icon} size={14} /><T style={{ fontSize: 15, fontWeight: '600' }}>{children}</T></View>;
 }
 
-function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, echoText }: { u: Unsaid; now: number; onRemCancel(): void; onPub(s: 'published' | 'rejected' | 'withdrawn'): void; lights: string[]; notes: { id: string; t: string }[]; onHideNote(id: string): void; echoText?: string }) {
+function StatusCards({ u, now, onRemCancel, onPub, onStar, lights, notes, onHideNote, echoText }: { u: Unsaid; now: number; onRemCancel(): void; onPub(s: 'published' | 'rejected' | 'withdrawn'): void; onStar(): void; lights: string[]; notes: { id: string; t: string }[]; onHideNote(id: string): void; echoText?: string }) {
   const out: React.ReactNode[] = [];
   if (u.prompt) out.push(<Card key="p"><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="echo" size={14} color={C.ink2} /><T style={{ fontSize: 13, color: C.ink2, flex: 1 }}>{u.prompt}</T></View></Card>);
   if (u.future) out.push(<Card key="f"><H3 icon="clock">Gelecekteki sana yazıldı</H3></Card>);
@@ -281,30 +295,46 @@ function StatusCards({ u, now, onRemCancel, onPub, lights, notes, onHideNote, ec
     </Card>);
   if (u.public?.state) {
     const p = u.public;
+    const up2 = ['pending', 'published'].includes(p.state);
+    const where = p.theme ? REGION_NAME[p.theme] ?? THEME_LABEL[p.theme] : undefined;
     out.push(
       <Card key="g">
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 }}>
-          <H3 icon="globe">Gökyüzünde</H3>
-          <Chip tone={p.state === 'published' ? 'sage' : p.state === 'pending' ? 'sand' : 'default'} label={PUB_LABEL[p.state]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: up2 ? 'rgba(255,226,179,0.14)' : C.fill1 }}>
+            <Icon name="globe" size={17} color={up2 ? '#FFE2B3' : C.ink2} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T style={{ fontSize: 15, fontWeight: '600' }}>{p.state === 'published' ? 'Gökyüzünde parlıyor' : p.state === 'pending' ? 'Gökyüzüne gidiyor' : PUB_LABEL[p.state]}</T>
+            <T style={{ fontSize: 13, color: C.ink3, marginTop: 1 }}>{[where && `${where} kümesinde`, p.publishedAt ? fmtShort(p.publishedAt) : undefined, up2 ? 'isimsiz' : undefined].filter(Boolean).join(' · ')}</T>
+          </View>
         </View>
-        {p.state === 'pending' && p.held === 'limit' && <T style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>Bugün gökyüzüne bırakabileceğin kadarını bıraktın. Bu, yer açılınca kendiliğinden çıkacak.</T>}
+        {p.state === 'pending' && p.held === 'limit' && <T style={{ fontSize: 13, color: C.ink2, marginTop: 10 }}>Bugün gökyüzüne bırakabileceğin kadarını bıraktın. Bu, yer açılınca kendiliğinden çıkacak.</T>}
         {/* the sky keeps the words as they were when you let them go; later edits stay with you */}
-        {['pending', 'published'].includes(p.state) && p.versionSeq !== curVersion(u).seq && <T style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{`Gökyüzündeki ${p.versionSeq === 1 ? 'orijinal' : 'sürüm ' + p.versionSeq}. Sonraki düzenlemeler yalnızca sende.`}</T>}
-        {lights.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>}
-        {lights.length > 0 && notes.map(n => <NoteRow key={n.id} t={n.t} onHide={() => onHideNote(n.id)} />)}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        {up2 && p.versionSeq !== curVersion(u).seq && <T style={{ fontSize: 13, color: C.ink2, marginTop: 10 }}>{`Gökyüzündeki ${p.versionSeq === 1 ? 'orijinal' : 'sürüm ' + p.versionSeq}. Sonraki düzenlemeler yalnızca sende.`}</T>}
+        {up2 && (
+          <View style={{ marginTop: 12, gap: 8 }}>
+            <T style={{ fontSize: 12, letterSpacing: 1, fontWeight: '600', color: C.ink3 }}>{lights.length ? 'GELEN IŞIKLAR' : 'HENÜZ IŞIK GELMEDİ'}</T>
+            {lights.length > 0
+              ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{lights.map(k => <LightChip key={k} label={LIGHT_LABEL[k]} />)}</View>
+              : <T style={{ fontSize: 13, color: C.ink2 }}>Biri okuyup bir ışık bıraktığında burada görünür.</T>}
+            {notes.map(n => <NoteRow key={n.id} t={n.t} onHide={() => onHideNote(n.id)} />)}
+          </View>
+        )}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           {!LIVE && p.state === 'pending' && <Pick label="Demo: onayla" onPress={() => onPub('published')} />}
           {!LIVE && p.state === 'pending' && <Pick label="Demo: reddet" onPress={() => onPub('rejected')} />}
-          {['pending', 'published'].includes(p.state) && <Pick label="Geri çek" onPress={() => onPub('withdrawn')} />}
+          {p.state === 'published' && <Pick main icon="sun" label="Yıldızına git" onPress={onStar} />}
+          {up2 && <Pick label="Geri çek" onPress={() => onPub('withdrawn')} />}
         </View>
       </Card>);
   }
   return <>{out}</>;
 }
-function Pick({ label, onPress }: { label: string; onPress(): void }) {
+function Pick({ label, onPress, main, icon }: { label: string; onPress(): void; main?: boolean; icon?: IconName }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => { tick(); onPress(); }} style={({ pressed }) => ({ minHeight: 38, paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.fill1, justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <T style={{ fontSize: 14, fontWeight: '500', color: C.ink2 }}>{label}</T>
+    <Pressable accessibilityRole="button" onPress={() => { tick(); onPress(); }} style={({ pressed }) => ({ flex: main ? 1 : undefined, minHeight: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: main ? C.white : C.fill1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+      {icon && <Icon name={icon} size={15} color={main ? C.onWhite : C.ink2} />}
+      <T style={{ fontSize: 15, fontWeight: main ? '600' : '500', color: main ? C.onWhite : C.ink2 }}>{label}</T>
     </Pressable>
   );
 }
@@ -317,10 +347,11 @@ function Timeline({ u, onAdd, onDel }: { u: Unsaid; onAdd(): void; onDel(rid: st
     ...u.reflections.map(r => ({ at: r.createdAt, kind: 'refl' as const, id: r.id, text: r.text })),
     ...(u.openedAt ? [{ at: u.openedAt, kind: 'open' as const }] : []),
   ].sort((a, b) => a.at - b.at);
+  const lone = items.length === 1;
   return (
     <View style={{ gap: 14 }}>
-      <Eyebrow>ZAMAN ÇİZGİSİ</Eyebrow>
-      <View style={{ paddingLeft: 32, gap: 16 }}>
+      {!lone && <Eyebrow>ZAMAN ÇİZGİSİ</Eyebrow>}
+      {!lone && <View style={{ paddingLeft: 32, gap: 16 }}>
         <View style={{ position: 'absolute', left: 10, top: 12, bottom: 12, width: 2, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.09)' }} />
         {items.map((it, i) => (
           <Rise key={i} delay={i * 70}>
@@ -342,7 +373,7 @@ function Timeline({ u, onAdd, onDel }: { u: Unsaid; onAdd(): void; onDel(rid: st
             )}
           </Rise>
         ))}
-      </View>
+      </View>}
       <Pressable accessibilityRole="button" onPress={() => { tick(); onAdd(); }}
         style={({ pressed }) => ({ minHeight: 46, borderRadius: 14, backgroundColor: C.fill1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <Icon name="plus" size={18} color={C.ink2} /><T style={{ fontSize: 15, fontWeight: '500', color: C.ink2 }}>Not ekle</T>
